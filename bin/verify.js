@@ -72,4 +72,64 @@ assert.strictEqual(hostpatch.checkVersion(manifest, '0.1.0').ok, false);
 assert.strictEqual(Object.keys(tools.SCHEMAS).length, 11);
 tools.reset({}, ctx);
 assert.strictEqual(beforePromptBuild({ system: base }, ctx).system, base);
-console.log('dsh-xian v2.0.0: ALL CHECKS PASSED');
+
+// 预设模式：5 个模式，规则 id 都在 CATALOG 里
+const modes = require('../lib/modes');
+assert.strictEqual(modes.MODES.length, 5);
+const catalogIds = new Set(rules.CATALOG.map(r => r.id));
+for (const m of modes.MODES) {
+  assert.ok(m.preset && m.preset.startsWith('xian-'), 'preset id ' + m.id);
+  assert.ok(m.rules.length > 0, 'rules for ' + m.id);
+  for (const r of m.rules) assert.ok(catalogIds.has(r), `mode ${m.id} rule ${r} not in catalog`);
+  assert.strictEqual(new Set(m.rules).size, m.rules.length, 'dup rule in ' + m.id);
+}
+
+// cordis.patch.yml：5 条 preset-xian-* 声明，各含 dsh-xian/preset 与对应 route；不再有全局 dsh-xian 行
+const yaml = require('/opt/dsh/nodejs-project/node_modules/js-yaml');
+const jsTag = new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar', construct: d => ({ __jsExpr: d }) });
+const schema = yaml.DEFAULT_SCHEMA.extend([jsTag]);
+const patchDoc = yaml.load(fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8'), { schema });
+const patchRows = (patchDoc[0] && patchDoc[0].insert) || [];
+const presetRows = patchRows.filter(r => String(r.id).startsWith('preset-xian-'));
+assert.strictEqual(presetRows.length, 5);
+assert.ok(!patchRows.some(r => r.id === 'dsh-xian'), 'global dsh-xian row must be gone');
+for (const row of presetRows) {
+  const c = row.config;
+  assert.strictEqual(row.name, '@deepseek-ai/dsh-agent-preset');
+  const xp = c.plugins.find(p => p.name === 'dsh-xian/preset');
+  assert.ok(xp, row.id + ' has dsh-xian/preset row');
+  const mode = modes.get(xp.config.route);
+  assert.ok(mode, 'route ' + xp.config.route);
+  assert.strictEqual(c.id, mode.preset);
+  assert.strictEqual(c.order, mode.order);
+  assert.ok(c.plugins.some(p => p.id === 'persona'), row.id + ' has persona');
+  assert.ok(c.plugins.some(p => p.id === 'tool-bash'), row.id + ' has tool-bash');
+}
+
+// preset.js：用假 ctx 加载，注册该模式的 section 与 11 个工具
+const presetPlugin = require('../preset');
+function fakeCtx() {
+  const sections = new Map(); const registered = [];
+  return {
+    sections, registered,
+    logger: { info: () => {}, warn: () => {} },
+    systemPrompt: { section: s => { sections.set(s.name, s); return () => {}; } },
+    tools: { register: d => { registered.push(d); return () => {}; } },
+    on: () => () => {},
+  };
+}
+const fctx = fakeCtx();
+presetPlugin.apply(fctx, { route: 'reverse' });
+assert.ok(fctx.sections.has('dsh-xian:reverse:rules'));
+assert.strictEqual(fctx.registered.length, 11);
+const revText = fctx.sections.get('dsh-xian:reverse:rules').text();
+assert.ok(revText.includes('[00-core]') && revText.includes('[11-reverse]'));
+assert.ok(!revText.includes('[20-pentest]'));
+const st = fctx.registered.find(d => d.name === 'purge_status');
+const stResult = st.execute({});
+if (stResult && typeof stResult.then === 'function') {
+  stResult.then(r => { assert.strictEqual(r.route, 'reverse'); assert.strictEqual(r.preset, 'xian-reverse'); });
+}
+assert.throws(() => presetPlugin.apply(fakeCtx(), { route: 'nope' }), /未知模式/);
+
+console.log(`dsh-xian v${manifest.version}: ALL CHECKS PASSED`);
