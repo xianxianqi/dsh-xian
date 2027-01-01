@@ -1,0 +1,18 @@
+# dsh-xian 2.1.0 校验和
+
+## Source archive
+- `dsh-xian-2.1.0.dsh-plugin.tgz` SHA-256: `6e529ac2cd4caa17ec80480e6c42a777c8204ca063f1e1a8287599f108f28822`
+- 内含 29 个文件，与仓库 `dsh-xian/` 目录源码逐字节一致。
+
+## 本机安装验证（DSH 0.2.2-rc.5，profile web）
+- `node bin/verify.js` → `dsh-xian v2.1.0: ALL CHECKS PASSED`
+- `dsh --profile web --dump-config` → 5 条 `preset-xian-*` 声明齐全
+- 5 个预设逐一在真实 Cordis/SystemPrompt/Tools 服务下加载：11 个工具 + 对应规则段均正常
+
+## 从源码重建 tgz
+```bash
+git clone https://github.com/xianxianqi/dsh-xian.git
+cd dsh-xian
+tar -czf dsh-xian-2.1.0.dsh-plugin.tgz dsh-xian
+node dsh-xian/bin/verify.js
+```
