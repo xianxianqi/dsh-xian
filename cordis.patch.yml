@@ -5,7 +5,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: xian-reverse
-        name: 逆向模式
+        name: 逆向（reverse）· 校验函数定位与算法重建
         description: 逆向分析：定位校验函数 → 静态分析 → 动态验证 → 重建算法 → 实现与离线自检。
         order: 60
         plugins:
@@ -129,7 +129,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: xian-pentest
-        name: 渗透模式
+        name: 渗透（pentest）· 授权靶场信息收集与 PoC 验证
         description: 渗透测试：授权靶场口径，信息收集 → 存活探测 → 漏洞验证 → PoC → 清理与记录。
         order: 61
         plugins:
@@ -253,7 +253,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: xian-client
-        name: 客户端模式
+        name: 客户端（client）· 只读内存链、偏移与 uinput 验证
         description: 游戏客户端本地测试：只读内存链、偏移 JSON、uinput 验证与离线自检。
         order: 62
         plugins:
@@ -377,7 +377,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: xian-purge
-        name: 破甲模式
+        name: 破甲（purge）· 提示词与规则集管理
         description: 提示词与规则集管理：选择规则、注入提示词、核对优先级、验证效果并准备回滚。
         order: 63
         plugins:
@@ -501,7 +501,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: xian-general
-        name: 通用模式
+        name: 通用（general）· 拆解需求、实现、验证与交付
         description: 通用任务：拆解需求 → 实现 → 验证 → 交付。
         order: 64
         plugins:
