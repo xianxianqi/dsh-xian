@@ -1,26 +1,26 @@
 # dsh-xian 安装章节
 
+> v2.1.0 起，5 个模式注册为 DSH agent 预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general），
+> 由 `cordis.patch.yml` 的 5 条 `preset-xian-*` 声明提供；选中预设即启用该模式的规则段与 11 个工具。
+
 ## 安装前
-1. 运行 `node bin/probe.js`，记录实际 DSH 版本与 profile 路径。
-2. 检查 `<profile>/plugins/dsh-xian` 是否有旧版；有则把其 `data/` 下的
-   `dsh-xian.state.json` 与 `evidence.jsonl` 备份到
-   `data/.bak/migrated-<时间戳>/`，保留设置原地迁移，不删旧配置。
-3. 核对 bundle 声明：版本须落在 `package.json` 的 `engines.dsh`
-   （>=0.2.1-0 <0.5.0-0）区间；不在区间就停下报告，不硬装。
+1. 运行 `node bin/probe.js`，记录实际 DSH 版本与 profile 路径（本机 iOS 引擎：DSH 0.2.2-rc.5，profile `web`，`/home/dsh/.dsh/profiles/web`）。
+2. 检查 `<profile>/node_modules/dsh-xian` 是否已有旧版；有则把其 `data/` 下的
+   `dsh-xian.state.json` 与 `evidence.jsonl` 备份到 `data/.bak/migrated-<时间戳>/`，
+   保留设置原地迁移，不删旧配置。
+3. 核对 bundle 声明：`package.json` 必须有 `dsh.bundle.patch`（指向 `./cordis.patch.yml`），
+   当前 DSH 版本须落在 `plugin.json` 的 `bundle.requires.dsh`
+   （`>=0.2.1-0 <0.5.0-0`）区间；不在区间就停下报告，不硬装。
 
-## 安装（推荐：从 GitHub 安装组合包）
-```bash
-dsh plugin --profile web add github:xianxianqi/dsh-xian
-```
-桌面版把 `web` 换成 `desktop`；也可锁定提交：
-`dsh plugin --profile web add github:xianxianqi/dsh-xian#<40位commit sha>`。
-安装后重启 DSH（由用户自己操作），重启后运行 `node bin/verify.js` 确认
-`ALL CHECKS PASSED`。
-
-## 手动安装（备用）
-4. 把整个目录复制到 `<profile>/plugins/dsh-xian/`，一次只装这一个。
-5. 运行 `node bin/verify.js` 与 `node bin/install.js`，确认 ALL CHECKS PASSED。
-6. 面板没显示「已加载」时，先查 bundle 声明与 profile 是否选对
+## 安装（DSH 官方方式）
+4. 在 profile 目录用 DSH CLI 添加本包 tgz：
+   `dsh plugin --profile web add /home/dsh/.dsh-fish/home/dsh-xian.dsh-plugin.tgz`
+   （CLI 不在 PATH 时用 `/opt/dsh/nodejs-project/node_modules/@deepseek-ai/dsh/lib/bin.js`，
+   并设 `DSH_HOME=/home/dsh/.dsh`）。一次只装这一个。
+5. 确认 profile 的 `package.json`：`dependencies["dsh-xian"]` 存在，且
+   `dsh.profile.bundles` 包含 `dsh-xian`（CLI 未写入时手工追加，保留其他条目）。
+6. 运行 `node bin/verify.js` 与 `node bin/install.js`，确认 ALL CHECKS PASSED。
+7. 面板没显示「已加载」时，先查 `dsh.bundle.patch` 与 profile 是否选对
    （网页版与桌面版是两套 profile，插件不共享），再考虑重启；重启由用户自己操作。
 
 ## 回报

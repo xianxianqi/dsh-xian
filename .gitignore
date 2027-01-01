@@ -1,7 +1,4 @@
-# 运行时生成，不随仓库提交
-data/dsh-xian.state.json
-data/evidence.jsonl
-data/.bak/
-data/*.tmp
-node_modules/
-*.tgz
+data/
+*.state.json
+evidence.jsonl
+.bak/

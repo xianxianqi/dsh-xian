@@ -1,0 +1,15 @@
+{
+  "id": "dsh-xian",
+  "version": "2.1.0",
+  "source": "./dsh-xian-2.1.0.dsh-plugin.tgz",
+  "install": "dsh plugin --profile web add https://github.com/xianxianqi/dsh-xian/releases/download/v2.1.0/dsh-xian-2.1.0.dsh-plugin.tgz",
+  "target": "<DSH_PROFILE>/node_modules/dsh-xian",
+  "installGuide": "AGENTS.md",
+  "probe": "node bin/probe.js",
+  "verify": "node bin/verify.js",
+  "restart": "user",
+  "oneAtATime": true,
+  "presets": ["xian-reverse", "xian-pentest", "xian-client", "xian-purge", "xian-general"],
+  "migrate": "保留 data/dsh-xian.state.json 与 data/evidence.jsonl",
+  "rollback": "purge_reset {} 或 node bin/install.js --rollback <备份路径>"
+}
