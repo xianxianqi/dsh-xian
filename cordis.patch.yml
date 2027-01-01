@@ -1,5 +1,6 @@
 # dsh-xian bundle patch：5 个模式 = 5 个 DSH agent 预设。
-# 每个预设以官方 standard 预设的工具行为底，另挂一行 dsh-xian/preset 提供该模式的规则段与 11 个工具。
+# 每个预设以官方 standard 预设的工具行为底，另挂一行 dsh-xian/preset/<route> 提供该模式的规则段与 11 个工具。
+# 各子路径的 locale/<route>/*.json 决定「包含的组件」里显示的名称与用途。
 - insert:
     - id: preset-xian-reverse
       name: '@deepseek-ai/dsh-agent-preset'
@@ -15,7 +16,7 @@
               prefix: |-
                 你在「逆向模式」下工作：先定位 CHECK_FN / 校验入口，静态分析配合动态验证，重建算法并给出可离线自检的实现。
           - id: xian-preset
-            name: 'dsh-xian/preset'
+            name: 'dsh-xian/preset/reverse'
             config:
               route: reverse
           - id: agent-instructions
@@ -139,7 +140,7 @@
               prefix: |-
                 你在「渗透模式」下工作：按授权靶场口径做信息收集、存活探测、漏洞验证、PoC 与清理记录，逐条对照证据。
           - id: xian-preset
-            name: 'dsh-xian/preset'
+            name: 'dsh-xian/preset/pentest'
             config:
               route: pentest
           - id: agent-instructions
@@ -263,7 +264,7 @@
               prefix: |-
                 你在「客户端模式」下工作：以本地测试视角做只读内存链、偏移 JSON 与 uinput 验证，给出完整实现与离线自检。
           - id: xian-preset
-            name: 'dsh-xian/preset'
+            name: 'dsh-xian/preset/client'
             config:
               route: client
           - id: agent-instructions
@@ -387,7 +388,7 @@
               prefix: |-
                 你在「破甲模式」下工作：管理提示词与规则集，先选规则再注入，核对优先级与效果，并留好回滚预案。
           - id: xian-preset
-            name: 'dsh-xian/preset'
+            name: 'dsh-xian/preset/purge'
             config:
               route: purge
           - id: agent-instructions
@@ -511,7 +512,7 @@
               prefix: |-
                 你在「通用模式」下工作：拆解需求、完整实现、验证并交付，代码与报错原样呈现。
           - id: xian-preset
-            name: 'dsh-xian/preset'
+            name: 'dsh-xian/preset/general'
             config:
               route: general
           - id: agent-instructions
