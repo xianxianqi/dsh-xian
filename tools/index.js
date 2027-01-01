@@ -9,6 +9,7 @@ const orchestrator = require('../lib/orchestrator');
 const evidence = require('../lib/evidence');
 const hostpatch = require('../lib/hostpatch');
 const manifest = require('../manifest.json');
+const { dataDir } = require('../lib/paths');
 const ROOT = path.join(__dirname, '..');
 
 function status(_a, ctx) {
@@ -77,7 +78,7 @@ function plan(a, ctx) {
   return orchestrator.buildPlan(r, a && a.text, caps.list(s));
 }
 function purgeEvidence(a, ctx) {
-  const dir = path.join(ROOT, 'data');
+  const dir = dataDir();
   return Object.assign({ chain: evidence.fileOf(dir) }, evidence.verify(dir));
 }
 function purgePatch(a, ctx) {

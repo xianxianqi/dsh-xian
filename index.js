@@ -1,40 +1,11 @@
 'use strict';
-const path = require('path');
 const beforePromptBuild = require('./hooks/beforePromptBuild');
 const afterToolCall = require('./hooks/afterToolCall');
-const tools = require('./tools/index');
 const manifest = require('./manifest.json');
 const { createFileStorage } = require('./lib/file-storage');
 
-const ROOT = path.join(__dirname);
-const TOOL_NAMES = [
-  'purge_status', 'purge_rules', 'purge_route', 'purge_setroute', 'purge_apply',
-  'purge_directive', 'purge_reset', 'purge_plan', 'purge_evidence', 'purge_patch',
-  'purge_rollback'
-];
-
-/** 生成一个 DSH tools.register 需要的 definition。 */
-function toolDefinition(name, ctx) {
-  const schema = tools.SCHEMAS[name];
-  const fn = {
-    purge_status: tools.status, purge_rules: tools.setRules, purge_route: tools.routeOf,
-    purge_setroute: tools.setRoute, purge_apply: tools.apply, purge_directive: tools.directive,
-    purge_reset: tools.reset, purge_plan: tools.plan, purge_evidence: tools.purgeEvidence,
-    purge_patch: tools.purgePatch, purge_rollback: tools.purgeRollback
-  }[name];
-  return {
-    name,
-    description: schema.description,
-    parameters: schema.parameters,
-    output: {
-      schema: { type: 'object', additionalProperties: true },
-      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }]
-    },
-    async execute(args) {
-      return fn(args && typeof args === 'object' ? args : {}, ctx);
-    }
-  };
-}
+const ROOT = __dirname;
+const { registerTools } = require('./lib/tool-defs');
 
 module.exports = {
   name: 'dsh-xian',
@@ -59,9 +30,7 @@ module.exports = {
     ctx.logger && ctx.logger.info && ctx.logger.info(`[dsh-xian] v${manifest.version} ready (inactive by default)`);
 
     // 2) 工具
-    for (const name of TOOL_NAMES) {
-      ctx.tools.register(toolDefinition(name, callCtx));
-    }
+    registerTools(ctx, callCtx);
 
     // 3) 工具结果写入证据链；DSH 的真实签名是 (exec, result)
     ctx.on('tools/result', (exec, result) => {
