@@ -1,7 +1,7 @@
 # dsh-xian 2.1.0 校验和
 
 ## 源码包
-- 从本机构建：`dsh-xian-2.1.0.dsh-plugin.tgz` SHA-256 `18b47efa7c24cdefa184076d9b379ffe572428f35d93d09234d8528249f192b3`
+- 从本机构建：`dsh-xian-2.1.0.dsh-plugin.tgz` SHA-256 `31726901dd08014b3bb15f68c3e115d7cde5318d88d27ea5176dd9ef5d739965`
 - 内含 29 个文件，与仓库 `dsh-xian/` 目录源码逐字节一致，无本机绝对路径。
 
 ## 从源码重建
