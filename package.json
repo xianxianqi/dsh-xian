@@ -8,7 +8,22 @@
   "exports": {
     ".": "./index.js",
     "./preset": "./preset.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./preset/reverse": "./locale/reverse/index.js",
+    "./preset/pentest": "./locale/pentest/index.js",
+    "./preset/client": "./locale/client/index.js",
+    "./preset/purge": "./locale/purge/index.js",
+    "./preset/general": "./locale/general/index.js",
+    "./preset/reverse/en.json": "./locale/reverse/en.json",
+    "./preset/reverse/zh.json": "./locale/reverse/zh.json",
+    "./preset/pentest/en.json": "./locale/pentest/en.json",
+    "./preset/pentest/zh.json": "./locale/pentest/zh.json",
+    "./preset/client/en.json": "./locale/client/en.json",
+    "./preset/client/zh.json": "./locale/client/zh.json",
+    "./preset/purge/en.json": "./locale/purge/en.json",
+    "./preset/purge/zh.json": "./locale/purge/zh.json",
+    "./preset/general/en.json": "./locale/general/en.json",
+    "./preset/general/zh.json": "./locale/general/zh.json"
   },
   "dsh": {
     "bundle": {
@@ -18,26 +33,6 @@
   "engines": {
     "node": ">=18"
   },
-  "keywords": [
-    "dsh",
-    "dsh-plugin",
-    "deepseek-harness",
-    "prompt-management"
-  ],
-  "files": [
-    "index.js",
-    "preset.js",
-    "lib",
-    "hooks",
-    "tools",
-    "rules",
-    "ui",
-    "bin",
-    "AGENTS.md",
-    "README.md",
-    "cordis.patch.yml",
-    "plugin.json",
-    "manifest.json",
-    "dsh-install.json"
-  ]
+  "keywords": ["dsh", "dsh-plugin", "deepseek-harness", "prompt-management"],
+  "files": ["index.js", "preset.js", "lib", "hooks", "tools", "rules", "ui", "bin", "AGENTS.md", "README.md", "cordis.patch.yml", "plugin.json", "manifest.json", "dsh-install.json", "locale"]
 }

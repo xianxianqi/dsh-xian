@@ -76,9 +76,11 @@ for (const m of modes.MODES) {
   assert.ok(m.rules.length > 0, 'rules for ' + m.id);
   for (const r of m.rules) assert.ok(catalogIds.has(r), `mode ${m.id} rule ${r} not in catalog`);
   assert.strictEqual(new Set(m.rules).size, m.rules.length, 'dup rule in ' + m.id);
+  assert.strictEqual(require('../package.json').exports[`./preset/${m.id}`], `./locale/${m.id}/index.js`);
+  assert.ok(fs.existsSync(path.join(root, 'locale', m.id, 'zh.json')));
+  assert.ok(fs.existsSync(path.join(root, 'locale', m.id, 'en.json')));
 }
 
-// 不依赖第三方 YAML 包与引擎绝对路径：只解析本包 patch 的顶层声明行。
 const patchText = fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8');
 const presetRows = [];
 let current = null;
@@ -100,12 +102,13 @@ assert.strictEqual(presetRows.length, 5);
 assert.ok(!globalRow, 'global dsh-xian row must be gone');
 for (const row of presetRows) {
   const c = row.config;
-  const xp = c.plugins.find(p => p.name === 'dsh-xian/preset');
-  assert.ok(xp, row.id + ' has dsh-xian/preset row');
+  const xp = c.plugins.find(p => p.name && p.name.startsWith('dsh-xian/preset'));
+  assert.ok(xp, row.id + ' has dsh-xian/preset/* row');
   const mode = modes.get(xp.config.route);
   assert.ok(mode, 'route ' + xp.config.route);
   assert.strictEqual(c.id, mode.preset);
   assert.strictEqual(Number(c.order), mode.order);
+  assert.strictEqual(xp.name, 'dsh-xian/preset/' + mode.id);
   assert.ok(c.plugins.some(p => p.id === 'persona'), row.id + ' has persona');
   assert.ok(c.plugins.some(p => p.id === 'tool-bash'), row.id + ' has tool-bash');
 }
