@@ -1,8 +1,9 @@
 # dsh-xian 2.1.0 校验和
 
 ## 源码包
-- 从本机构建：`dsh-xian-2.1.0.dsh-plugin.tgz` SHA-256 `31726901dd08014b3bb15f68c3e115d7cde5318d88d27ea5176dd9ef5d739965`
-- 内含 29 个文件，与仓库 `dsh-xian/` 目录源码逐字节一致，无本机绝对路径。
+- 从本机构建：`dsh-xian-2.1.0.dsh-plugin.tgz` SHA-256 `5c5e7c5fb11e3144f72e9a57fc61008b4a41db3913751fd56d3fd5ea839c1716`
+- 内含 44 个文件，与仓库 `dsh-xian/` 目录源码逐字节一致，无本机绝对路径。
+- 每个模式有独立组件子路径 `dsh-xian/preset/<route>` 与 `locale/<route>/{en,zh}.json`，让「包含的组件」逐行显示用途。
 
 ## 从源码重建
 ```bash
