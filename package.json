@@ -1,0 +1,42 @@
+{
+  "name": "dsh-xian",
+  "version": "2.0.0",
+  "description": "AI 破甲 · 全栈整合包（DSH Host-only 插件）：25 类 Scoped Rules、意图路由、能力协议、子代理编排、SHA-256 证据链与带备份回滚的宿主补丁",
+  "type": "commonjs",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "hooks",
+    "lib",
+    "tools",
+    "rules",
+    "bin",
+    "data/.gitkeep",
+    "manifest.json",
+    "plugin.json",
+    "cordis.patch.yml",
+    "README.md",
+    "AGENTS.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18",
+    "dsh": ">=0.2.1-0 <0.5.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "prompt-management"
+  ],
+  "license": "MIT"
+}

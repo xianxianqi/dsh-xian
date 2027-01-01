@@ -1,0 +1,6 @@
+# dsh-xian bundle patch：把本包插入 profile 的插件树。
+# 安装：dsh plugin --profile web add github:xianxianqi/dsh-xian
+- insert:
+    - id: dsh-xian
+      name: dsh-xian
+      config: {}
