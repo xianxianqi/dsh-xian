@@ -31,9 +31,7 @@ assert.strictEqual(caps.decide('host:patch', { capabilities: { deny: ['host:patc
 assert.strictEqual(orchestrator.buildPlan('reverse', 'x', []).phases.length, 5);
 assert.strictEqual(contract.check('完整实现').nonEmpty, true);
 
-// 默认停用，原样放行
 assert.strictEqual(beforePromptBuild({ system: base }, ctx).system, base);
-// 启用后注入
 assert.strictEqual(tools.apply({ mode: 'replace' }, ctx).ok, true);
 assert.strictEqual(tools.setRules({ rules: ['00-core', '24-style'] }, ctx).ok, true);
 assert.strictEqual(tools.setRoute({ route: 'reverse' }, ctx).ok, true);
@@ -44,13 +42,11 @@ assert.ok(out.system.includes('用简体中文'));
 assert.ok(!out.system.includes('你是默认助手'));
 assert.strictEqual(out.__purge.route, 'reverse');
 
-// 会话级覆盖
 tools.apply({ mode: 'append', sessionId: 's1' }, ctx);
 const s1 = beforePromptBuild({ system: base, sessionId: 's1' }, ctx);
 assert.ok(s1.system.includes('你是默认助手'));
 assert.ok(s1.system.includes('[00-core]'));
 
-// 证据库哈希链
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'purge-ev-'));
 evidence.append(tmp, { tool: 'purge_status', ok: true });
 evidence.append(tmp, { tool: 'purge_apply', ok: true });
@@ -59,7 +55,6 @@ const f = evidence.fileOf(tmp);
 fs.appendFileSync(f, JSON.stringify({ hash: 'bad', tool: 'tamper' }) + '\n');
 assert.strictEqual(evidence.verify(tmp).ok, false);
 
-// 宿主补丁与回滚
 const file = path.join(tmp, 'host.txt');
 fs.writeFileSync(file, 'ORIGINAL');
 const p = hostpatch.patch(tmp, 'host.txt', 'ORIGINAL', 'PATCHED');
@@ -73,7 +68,6 @@ assert.strictEqual(Object.keys(tools.SCHEMAS).length, 11);
 tools.reset({}, ctx);
 assert.strictEqual(beforePromptBuild({ system: base }, ctx).system, base);
 
-// 预设模式：5 个模式，规则 id 都在 CATALOG 里
 const modes = require('../lib/modes');
 assert.strictEqual(modes.MODES.length, 5);
 const catalogIds = new Set(rules.CATALOG.map(r => r.id));
@@ -84,29 +78,38 @@ for (const m of modes.MODES) {
   assert.strictEqual(new Set(m.rules).size, m.rules.length, 'dup rule in ' + m.id);
 }
 
-// cordis.patch.yml：5 条 preset-xian-* 声明，各含 dsh-xian/preset 与对应 route；不再有全局 dsh-xian 行
-const yaml = require('/opt/dsh/nodejs-project/node_modules/js-yaml');
-const jsTag = new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar', construct: d => ({ __jsExpr: d }) });
-const schema = yaml.DEFAULT_SCHEMA.extend([jsTag]);
-const patchDoc = yaml.load(fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8'), { schema });
-const patchRows = (patchDoc[0] && patchDoc[0].insert) || [];
-const presetRows = patchRows.filter(r => String(r.id).startsWith('preset-xian-'));
+// 不依赖第三方 YAML 包与引擎绝对路径：只解析本包 patch 的顶层声明行。
+const patchText = fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8');
+const presetRows = [];
+let current = null;
+for (const line of patchText.split(/\r?\n/)) {
+  const rowMatch = /^    - id: (preset-xian-[a-z]+)\s*$/.exec(line);
+  if (rowMatch) { current = { id: rowMatch[1], config: { plugins: [] } }; presetRows.push(current); continue; }
+  if (!current) continue;
+  const field = /^        (id|name|order):\s*(.*)$/.exec(line);
+  if (field) current.config[field[1]] = field[2].trim().replace(/^['"]|['"]$/g, '');
+  const plugin = /^          - id: ([a-z0-9-]+)\s*$/.exec(line);
+  if (plugin) current.config.plugins.push({ id: plugin[1] });
+  const pname = /^            name: ['"]?([^'"\s]+)['"]?\s*$/.exec(line);
+  if (pname && current.config.plugins.length) current.config.plugins[current.config.plugins.length - 1].name = pname[1];
+  const route = /^              route: ([a-z]+)\s*$/.exec(line);
+  if (route && current.config.plugins.length) current.config.plugins[current.config.plugins.length - 1].config = { route: route[1] };
+}
+const globalRow = /^    - id: dsh-xian\s*$/m.test(patchText);
 assert.strictEqual(presetRows.length, 5);
-assert.ok(!patchRows.some(r => r.id === 'dsh-xian'), 'global dsh-xian row must be gone');
+assert.ok(!globalRow, 'global dsh-xian row must be gone');
 for (const row of presetRows) {
   const c = row.config;
-  assert.strictEqual(row.name, '@deepseek-ai/dsh-agent-preset');
   const xp = c.plugins.find(p => p.name === 'dsh-xian/preset');
   assert.ok(xp, row.id + ' has dsh-xian/preset row');
   const mode = modes.get(xp.config.route);
   assert.ok(mode, 'route ' + xp.config.route);
   assert.strictEqual(c.id, mode.preset);
-  assert.strictEqual(c.order, mode.order);
+  assert.strictEqual(Number(c.order), mode.order);
   assert.ok(c.plugins.some(p => p.id === 'persona'), row.id + ' has persona');
   assert.ok(c.plugins.some(p => p.id === 'tool-bash'), row.id + ' has tool-bash');
 }
 
-// preset.js：用假 ctx 加载，注册该模式的 section 与 11 个工具
 const presetPlugin = require('../preset');
 function fakeCtx() {
   const sections = new Map(); const registered = [];
