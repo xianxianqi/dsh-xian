@@ -1,8 +1,8 @@
 {
   "id": "dsh-xian",
   "version": "2.1.0",
-  "source": "./dsh-xian-2.1.0.dsh-plugin.tgz",
-  "install": "dsh plugin --profile web add https://github.com/xianxianqi/dsh-xian/releases/download/v2.1.0/dsh-xian-2.1.0.dsh-plugin.tgz",
+  "source": "https://github.com/xianxianqi/dsh-xian",
+  "install": "dsh plugin --profile web add <clone>/dsh-xian",
   "target": "<DSH_PROFILE>/node_modules/dsh-xian",
   "installGuide": "AGENTS.md",
   "probe": "node bin/probe.js",

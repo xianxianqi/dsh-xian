@@ -28,13 +28,17 @@ rules/ 下放同名 JSON 即可覆盖规则；回滚用 purge_reset {} 或 insta
 ## 从 GitHub 安装
 
 ```bash
-dsh plugin --profile web add https://github.com/xianxianqi/dsh-xian/releases/download/v2.1.0/dsh-xian-2.1.0.dsh-plugin.tgz
+git clone https://github.com/xianxianqi/dsh-xian.git
+cd dsh-xian
+node dsh-xian/bin/verify.js
+dsh plugin --profile web add "$PWD/dsh-xian"
 ```
 
-或直接安装仓库目录 / 本地 tgz：
+如需压缩包（供 DSH 插件界面添加本地 tgz）：
 
 ```bash
-dsh plugin --profile web add /path/to/dsh-xian-2.1.0.dsh-plugin.tgz
+tar -czf dsh-xian-2.1.0.dsh-plugin.tgz dsh-xian
 ```
 
-压缩包 SHA-256：`6e529ac2cd4caa17ec80480e6c42a777c8204ca063f1e1a8287599f108f28822`
+本机构建包 SHA-256：`6e529ac2cd4caa17ec80480e6c42a777c8204ca063f1e1a8287599f108f28822`（见 SHA256SUMS.txt）。
+重启 DSH 后在模式下拉中选择「逆向模式 / 渗透模式 / 客户端模式 / 破甲模式 / 通用模式」。
