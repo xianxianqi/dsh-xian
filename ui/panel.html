@@ -1,0 +1,46 @@
+<div id="purge-panel">
+  <h3>AI 破甲 · 全栈整合包</h3>
+  <label>注入模式 <select id="p-mode">
+    <option value="replace">replace 替换</option>
+    <option value="prepend">prepend 前置</option>
+    <option value="append">append 后置</option>
+  </select></label>
+  <label>任务路由 <select id="p-route">
+    <option value="auto">auto 自动</option><option value="reverse">reverse</option>
+    <option value="pentest">pentest</option><option value="client">client</option>
+    <option value="purge">purge</option><option value="general">general</option>
+  </select></label>
+  <label>启用规则（留空=全部 25 类）<input id="p-rules" placeholder="00-core, 02-delivery, ..."></label>
+  <label>追加指令 <textarea id="p-directive" rows="3"></textarea></label>
+  <button id="p-save">应用并启用</button>
+  <button id="p-off">停用</button>
+  <button id="p-reset">恢复默认</button>
+  <pre id="p-status"></pre>
+</div>
+<script>
+(async () => {
+  const api = window.dsh.pluginAPI('dsh-xian');
+  const refresh = async () => {
+    document.getElementById('p-status').textContent = JSON.stringify(await api.call('purge_status', {}), null, 2);
+  };
+  const s = await api.call('purge_status', {});
+  document.getElementById('p-mode').value = s.mode;
+  document.getElementById('p-route').value = s.route;
+  await refresh();
+  document.getElementById('p-save').onclick = async () => {
+    const raw = document.getElementById('p-rules').value.trim();
+    if (raw) await api.call('purge_rules', { rules: raw.split(',').map(x => x.trim()) });
+    await api.call('purge_setroute', { route: document.getElementById('p-route').value });
+    await api.call('purge_apply', { active: true, mode: document.getElementById('p-mode').value });
+    const d = document.getElementById('p-directive').value.trim();
+    if (d) await api.call('purge_directive', { text: d });
+    location.reload();
+  };
+  document.getElementById('p-off').onclick = async () => {
+    await api.call('purge_apply', { active: false }); location.reload();
+  };
+  document.getElementById('p-reset').onclick = async () => {
+    await api.call('purge_reset', {}); location.reload();
+  };
+})();
+</script>
