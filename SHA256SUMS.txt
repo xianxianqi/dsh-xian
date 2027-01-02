@@ -1,10 +1,16 @@
-# dsh-xian 2.5.0 校验和
+# dsh-xian 2.6.0 校验和
 
 ## 构建包
-- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `5b5d0a7c668ca2299d61879743d6d6d61f14aa12ef1b477bd4729920b2f10ba9`
-- 内含 66 个文件，与本仓库源码逐字节一致，无本机绝对路径。
+- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `dc11729f0bd0fbc163147c6637811e0952f8f677f5252a2bf962a03939c13251`
+- 内含 67 个文件，与本仓库源码逐字节一致，无本机绝对路径。
 - 每条预设声明是独立模块 `dsh-xian/agent-preset/<route>`，各带 `locale/{en,zh}.json` 元信息；
   预设内子插件是 `dsh-xian/preset/<route>`，同样带 locale。
+
+## v2.6.0 可移植性
+- 补 `license: MIT`（package/plugin/manifest）与 `LICENSE` 文件，并列入 `files`。
+- 修 `checkVersion` 复合范围：`>=0.2.1-0 <0.5.0-0` 现在两段都校验（此前只看下界）。
+- `bin/install.js` 改为动态探测 DSH 版本（含 /opt 路径与 PATH 兜底），不再硬编码 0.2.1。
+- README 增「兼容性 / 前置要求」一节。
 
 ## v2.5.0 宿主补丁层（运行时）
 - `lib/host-rewrite.js` 在 `system-prompt/assemble` 瀑布里改写宿主自带的软话术 8 条

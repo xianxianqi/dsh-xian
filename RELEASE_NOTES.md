@@ -1,7 +1,13 @@
-# dsh-xian v2.5.0
+# dsh-xian v2.6.0
 
 在 v2.1.0 的 5 个模式预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general）之上，
 按 `dsh-purge-community` 的原理补了两条「破甲」能力（独立实现，不引入宿主补丁表）。
+
+## v2.6.0 可移植性
+- `license: MIT` 写入 package/plugin/manifest；`LICENSE` 随包发布。
+- `checkVersion` 修复合范围解析：上下界都校验（0.9.0 / 2.0.0 判 false）。
+- `bin/install.js` 动态探测 DSH 版本（DSH_VERSION / 相邻包 / /opt / PATH），不再写死 0.2.1。
+- README 增「兼容性 / 前置要求」：DSH 版本、所需宿主事件、官方包依赖、平台与界面说明。
 
 ## v2.5.0 宿主补丁层（运行时）
 - 新增 `lib/host-rewrite.js`，guard 在 `system-prompt/assemble` 瀑布里改写宿主自带的软话术 8 条：
@@ -29,5 +35,5 @@
 - `guard.patch.yml` 通过 `dsh.bundle.patch` 数组与 `cordis.patch.yml` 一起加载。
 
 ## 校验
-- `node bin/verify.js` → `dsh-xian v2.5.0: ALL CHECKS PASSED`（含 hardening / refusal-retry / guard / continue / step-reminder / host-rewrite）。
-- 构建包 SHA-256：`5b5d0a7c668ca2299d61879743d6d6d61f14aa12ef1b477bd4729920b2f10ba9`
+- `node bin/verify.js` → `dsh-xian v2.6.0: ALL CHECKS PASSED`（含 hardening / refusal-retry / guard / continue / step-reminder / host-rewrite）。
+- 构建包 SHA-256：`dc11729f0bd0fbc163147c6637811e0952f8f677f5252a2bf962a03939c13251`
