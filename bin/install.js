@@ -24,6 +24,6 @@ if (fs.existsSync(srcState)) {
   store.atomicWrite(bak, fs.readFileSync(srcState, 'utf8'));
   console.log('检测到旧设置，已原地备份并迁移：', bak);
 }
-console.log('5 个模式已作为 agent 预设注册：xian-reverse / xian-pentest / xian-client / xian-purge / xian-general。');
-console.log('一次只装这一个插件；装完重启 DSH，若模式未出现先查 dsh.bundle.patch 与 profile。');
+console.log(`安装目标：${target}/plugins/${manifest.id}`);
+console.log('一次只装这一个插件；装完重启 DSH，若面板未显示已加载先查 bundle 声明。');
 console.log('回滚：node bin/install.js --rollback <备份路径>，或调用 purge_reset。');

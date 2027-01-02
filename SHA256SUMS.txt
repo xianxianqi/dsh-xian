@@ -1,17 +1,25 @@
-# dsh-xian 2.1.0 校验和
+# dsh-xian 2.2.0 校验和
 
-## 源码包
-- 从本机构建：`dsh-xian-2.1.0.dsh-plugin.tgz` SHA-256 `bb73787eface47fa9f67e78578afdb9e74c8564b9adf0afc8ff2fb6ede842cae`
-- 内含 59 个文件，与仓库 `dsh-xian/` 源码逐字节一致，无本机绝对路径。
+## 构建包
+- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `e2d472b31b82fbf01cc518f7107add2d7c297086b31b44a36c9a6dc86ad35574`
+- 内含 63 个文件，与本仓库源码逐字节一致，无本机绝对路径。
 - 每条预设声明是独立模块 `dsh-xian/agent-preset/<route>`，各带 `locale/{en,zh}.json` 元信息；
   预设内子插件是 `dsh-xian/preset/<route>`，同样带 locale。
-  这样插件详情页「包含的组件」五行分别显示各自名称与用途，而不是通用文案。
+
+## v2.2.0 主要变化
+- 强指令层：`lib/hardening.js`；`preset.js` 在每个 xian 预设里注册 `guard-head`（order `-100000`）
+  与 `guard-tail`（order `10150`）两段，`interpolate:false`；文本只读 `$DSH_HOME/dsh-xian/prompt-inject.md`（首次自动写内置默认，之后可手改）；留空=关闭。
+- 拒答重试：`lib/refusal-retry.js` 纯函数 + 流包装；`guard.js` 挂 `llm/stream`，只对 xian-* 预设会话生效；
+  缓冲 400 字判拒答（含 provider `CONTENT_REFUSED`），按 nudge→虚构框架→续写骨架→最小组件有限重试，
+  未输出前才替换，耗尽或报错回退原文；`purpose` 辅助请求不参与。
+- `bundle.patch` 变成两个补丁文件：`cordis.patch.yml`（5 条预设声明）与 `guard.patch.yml`（一条 `- insert:` 块 `dsh-xian-guard`，`dsh-xian/guard`，inject `llm`/`agents`）。
+- `purge_apply` 新增 `hardening`/`refusalRetry` 开关；`purge_status` 返回两项与 `prompt` 来源。
 
 ## 从源码重建
 ```bash
-git clone https://github.com/xianxianqi/dsh-xian.git
-cd dsh-xian
-tar -czf dsh-xian-2.1.0.dsh-plugin.tgz dsh-xian
+git clone https://github.com/xianxianqi/dsh-xian.git dsh-xian
+cd ..
+tar -czf dsh-xian.dsh-plugin.tgz --exclude='.git' dsh-xian
 node dsh-xian/bin/verify.js
 dsh plugin --profile web add "$PWD/dsh-xian"
 ```

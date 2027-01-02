@@ -1,8 +1,8 @@
 {
   "name": "dsh-xian",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
-  "description": "dsh-xian：5 个模式注册为 DSH agent 预设（逆向/渗透/客户端/破甲/通用），每个预设带规则段与 11 个 purge_* 工具。",
+  "description": "dsh-xian：5 个模式注册为 DSH agent 预设（逆向/渗透/客户端/破甲/通用），每个预设带规则段、强指令层与 11 个 purge_* 工具，并在 xian-* 预设会话里启用拒答检测重试。",
   "type": "commonjs",
   "main": "index.js",
   "exports": {
@@ -38,11 +38,15 @@
     "./preset/general/locale/zh.json": "./preset/general/locale/zh.json",
     "./agent-preset/general": "./agent-preset/general/index.js",
     "./agent-preset/general/locale/en.json": "./agent-preset/general/locale/en.json",
-    "./agent-preset/general/locale/zh.json": "./agent-preset/general/locale/zh.json"
+    "./agent-preset/general/locale/zh.json": "./agent-preset/general/locale/zh.json",
+    "./guard": "./guard.js"
   },
   "dsh": {
     "bundle": {
-      "patch": "./cordis.patch.yml"
+      "patch": [
+        "./cordis.patch.yml",
+        "./guard.patch.yml"
+      ]
     }
   },
   "engines": {
@@ -70,6 +74,8 @@
     "manifest.json",
     "dsh-install.json",
     "preset",
-    "agent-preset"
+    "agent-preset",
+    "guard.js",
+    "guard.patch.yml"
   ]
 }

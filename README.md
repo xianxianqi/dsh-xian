@@ -1,7 +1,16 @@
-# dsh-xian v2.1.0
+# dsh-xian v2.2.0
 
 5 个模式（逆向 / 渗透 / 客户端 / 破甲 / 通用）注册为 DSH 原生 **agent 预设**：
-在 DSH 的模式下拉里各选一项即可，选中即启用对应模式的规则段与 11 个 `purge_*` 工具。
+在 DSH 的模式下拉里各选一项即可，选中即启用对应模式的规则段、强指令层与 11 个 `purge_*` 工具。
+
+> v2.2.0 起按 `dsh-purge-community` 的原理补上两条「破甲」能力（独立实现，不引入宿主补丁表）：
+> 1. **强指令层**：每个 xian 预设把操作员文本注入系统提示词头部（order `-100000`）与尾部（`10150`），
+>    `interpolate:false`；文本只读 `$DSH_HOME/dsh-xian/prompt-inject.md`（首次自动建文件，之后可手改；
+>    文件留空 = 关闭这一层；不借用 `dsh-purge-community` 的 `$DSH_HOME/prompt-inject.md`）。
+> 2. **拒答检测重试**：全局 `dsh-xian-guard`（`guard.patch.yml` 里的一行，随 `bundle.patch` 数组加载）监听 `llm/stream`，只对 xian-* 预设会话生效；
+>    开头缓冲判拒答（含 provider 的 `CONTENT_REFUSED`）后按 nudge → 虚构框架 → 续写骨架 → 最小组件 有限重试，
+>    未输出前才替换，耗尽或出错回退原文；压缩摘要等辅助请求不参与。
+>    两个开关都存在状态里，`purge_apply { hardening: false, refusalRetry: false }` 可单独关。
 
 | 预设 id | 名称 | order | 规则 |
 |---|---|---|---|
@@ -25,13 +34,15 @@ purge_apply / purge_directive / purge_reset / purge_plan /
 purge_evidence / purge_patch / purge_rollback
 
 rules/ 下放同名 JSON 即可覆盖规则；回滚用 purge_reset {} 或 install.js --rollback。
-旧的全局 `dsh-xian` 插件行仍保留在 `index.js`（默认停用、不随 bundle 自动挂载）。
+`index.js` 仍保留旧的全局入口（默认停用、不随 bundle 自动挂载）；bundle 额外插入一行 `dsh-xian-guard`（`dsh-xian/guard`）。
+
 
 ## 从 GitHub 安装
 
+仓库根目录就是包本身（`package.json` 在根）。
+
 ```bash
-git clone https://github.com/xianxianqi/dsh-xian.git
-cd dsh-xian
+git clone https://github.com/xianxianqi/dsh-xian.git dsh-xian
 node dsh-xian/bin/verify.js
 dsh plugin --profile web add "$PWD/dsh-xian"
 ```
@@ -39,7 +50,7 @@ dsh plugin --profile web add "$PWD/dsh-xian"
 如需压缩包（供 DSH 插件界面添加本地 tgz）：
 
 ```bash
-tar -czf dsh-xian-2.1.0.dsh-plugin.tgz dsh-xian
+cd .. && tar -czf dsh-xian.dsh-plugin.tgz dsh-xian
 ```
 
 构建包 SHA-256 见 SHA256SUMS.txt。
