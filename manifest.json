@@ -1,18 +1,39 @@
 {
   "id": "dsh-xian",
   "name": "AI 破甲 · 全栈整合包",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "spec": "cordis-plugin/v1",
   "main": "index.js",
   "entry": "index.js",
-  "engines": { "dsh": ">=0.2.1-0 <0.5.0-0" },
+  "engines": {
+    "dsh": ">=0.2.1-0 <0.5.0-0"
+  },
   "bundle": {
     "kind": "dsh-plugin",
-    "requires": { "dsh": ">=0.2.1-0 <0.5.0-0" },
+    "requires": {
+      "dsh": ">=0.2.1-0 <0.5.0-0"
+    },
     "pinnedVersion": "0.2.1",
-    "patch": "./cordis.patch.yml"
+    "patch": [
+      "./cordis.patch.yml",
+      "./guard.patch.yml"
+    ]
   },
-  "hooks": ["prompt:beforeBuild", "tool:afterCall"],
-  "permissions": ["prompt:read", "prompt:write", "storage:read", "storage:write", "fs:read", "fs:write", "mcp:call", "skill:run", "subagent:spawn", "host:patch"],
+  "hooks": [
+    "prompt:beforeBuild",
+    "tool:afterCall"
+  ],
+  "permissions": [
+    "prompt:read",
+    "prompt:write",
+    "storage:read",
+    "storage:write",
+    "fs:read",
+    "fs:write",
+    "mcp:call",
+    "skill:run",
+    "subagent:spawn",
+    "host:patch"
+  ],
   "rollback": "purge_reset {} 或 node bin/install.js --rollback <备份路径>"
 }

@@ -1,21 +1,49 @@
 {
   "id": "dsh-xian",
   "name": "AI 破甲 · 全栈整合包",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "spec": "cordis-plugin/v1",
   "bundle": {
     "kind": "dsh-plugin",
     "spec": "cordis-plugin/v1",
-    "requires": { "dsh": ">=0.2.1-0 <0.5.0-0" },
+    "requires": {
+      "dsh": ">=0.2.1-0 <0.5.0-0"
+    },
     "pinnedVersion": "0.2.1",
-    "testedOn": ["0.2.1", "0.4.x"],
-    "patch": "./cordis.patch.yml"
+    "testedOn": [
+      "0.2.1",
+      "0.4.x"
+    ],
+    "patch": [
+      "./cordis.patch.yml",
+      "./guard.patch.yml"
+    ]
   },
-  "engines": { "dsh": ">=0.2.1-0 <0.5.0-0" },
+  "engines": {
+    "dsh": ">=0.2.1-0 <0.5.0-0"
+  },
   "main": "index.js",
   "entry": "index.js",
-  "hooks": ["prompt:beforeBuild", "tool:afterCall"],
-  "ui": { "panel": "ui/panel.html", "mount": "settings", "title": "AI 破甲整合包" },
-  "permissions": ["prompt:read", "prompt:write", "storage:read", "storage:write", "fs:read", "fs:write", "mcp:call", "skill:run", "subagent:spawn", "host:patch"],
+  "hooks": [
+    "prompt:beforeBuild",
+    "tool:afterCall"
+  ],
+  "ui": {
+    "panel": "ui/panel.html",
+    "mount": "settings",
+    "title": "AI 破甲整合包"
+  },
+  "permissions": [
+    "prompt:read",
+    "prompt:write",
+    "storage:read",
+    "storage:write",
+    "fs:read",
+    "fs:write",
+    "mcp:call",
+    "skill:run",
+    "subagent:spawn",
+    "host:patch"
+  ],
   "rollback": "purge_reset {} 或 node bin/install.js --rollback <备份路径>"
 }

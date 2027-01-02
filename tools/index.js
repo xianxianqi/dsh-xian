@@ -2,6 +2,7 @@
 const path = require('path');
 const crypto = require('crypto');
 const store = require('../lib/store');
+const hardening = require('../lib/hardening');
 const rules = require('../lib/rules');
 const router = require('../lib/router');
 const caps = require('../lib/capabilities');
@@ -17,6 +18,8 @@ function status(_a, ctx) {
   const r = rules.compose(s, path.join(ROOT, 'rules'));
   return { version: manifest.version, active: s.active, mode: s.mode, route: s.route,
     rules: r.count, ruleIds: r.ids, capabilities: caps.list(s),
+    hardening: s.hardening !== false, refusalRetry: s.refusalRetry !== false,
+    prompt: hardening.describe(),
     directives: s.directives.length, history: s.history.slice(0, 5) };
 }
 function setRules(a, ctx) {
@@ -46,6 +49,8 @@ function apply(a, ctx) {
     t.mode = a.mode;
   }
   t.active = (a && typeof a.active === 'boolean') ? a.active : true;
+  if (a && typeof a.hardening === 'boolean') t.hardening = a.hardening;
+  if (a && typeof a.refusalRetry === 'boolean') t.refusalRetry = a.refusalRetry;
   if (a && a.directives) t.directives = a.directives;
   store.log(s, 'apply', { active: t.active, mode: t.mode, sessionId: (a && a.sessionId) || null });
   store.save(ctx.storage, s);
@@ -97,7 +102,7 @@ const SCHEMAS = {
   purge_rules:     { description: '按 id 白名单启用 25 类 Scoped Rules', parameters: { type: 'object', required: ['rules'], properties: { rules: { type: 'array', items: { type: 'string' } } } } },
   purge_route:     { description: '测试一段任务文本会映射到哪条任务路由', parameters: { type: 'object', required: ['text'], properties: { text: { type: 'string' } } } },
   purge_setroute:  { description: '固定任务路由，或设回 auto', parameters: { type: 'object', required: ['route'], properties: { route: { type: 'string', enum: ['auto','reverse','pentest','client','purge','general'] } } } },
-  purge_apply:     { description: '启用并设置注入模式与自定义指令；active=false 可停用', parameters: { type: 'object', properties: { active: { type: 'boolean' }, mode: { type: 'string', enum: ['replace','prepend','append'] }, directives: { type: 'array', items: { type: 'string' } }, sessionId: { type: 'string' } } } },
+  purge_apply:     { description: '启用并设置注入模式与自定义指令；active=false 可停用；hardening/refusalRetry 可单独开关强指令层与拒答重试', parameters: { type: 'object', properties: { active: { type: 'boolean' }, mode: { type: 'string', enum: ['replace','prepend','append'] }, hardening: { type: 'boolean' }, refusalRetry: { type: 'boolean' }, directives: { type: 'array', items: { type: 'string' } }, sessionId: { type: 'string' } } } },
   purge_directive: { description: '追加一条自定义指令', parameters: { type: 'object', required: ['text'], properties: { text: { type: 'string' }, sessionId: { type: 'string' } } } },
   purge_reset:     { description: '停用并恢复默认规则集与原始系统提示词', parameters: { type: 'object', properties: { sessionId: { type: 'string' } } } },
   purge_plan:      { description: '生成子代理编排计划', parameters: { type: 'object', properties: { text: { type: 'string' }, route: { type: 'string' }, sessionId: { type: 'string' } } } },

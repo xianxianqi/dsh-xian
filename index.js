@@ -3,9 +3,10 @@ const beforePromptBuild = require('./hooks/beforePromptBuild');
 const afterToolCall = require('./hooks/afterToolCall');
 const manifest = require('./manifest.json');
 const { createFileStorage } = require('./lib/file-storage');
+const { registerTools } = require('./lib/tool-defs');
 
 const ROOT = __dirname;
-const { registerTools } = require('./lib/tool-defs');
+
 
 module.exports = {
   name: 'dsh-xian',

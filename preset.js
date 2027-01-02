@@ -10,6 +10,7 @@ const rules = require('./lib/rules');
 const caps = require('./lib/capabilities');
 const contract = require('./lib/contract');
 const { MODES, get: getMode } = require('./lib/modes');
+const hardening = require('./lib/hardening');
 const { createFileStorage } = require('./lib/file-storage');
 const { TOOL_NAMES, toolDefinition } = require('./lib/tool-defs');
 const tools = require('./tools/index');
@@ -90,6 +91,23 @@ module.exports = {
       name: `dsh-xian:${mode.id}:rules`,
       order: 900,
       text: () => buildRulesText(mode, store.load(storage))
+    });
+
+    // 强指令层（原理同 dsh-purge-community 的头尾双段注入）：
+    // 头 -100000（稳定前缀）、尾 10150（贴近输出，长上下文中衰减最小）。
+    // interpolate:false，避免正文里的 {{...}} 触发宿主变量解析报错；空文件=关闭。
+    const guardText = () => (store.load(storage).hardening === false ? '' : hardening.readOperatorPrompt());
+    ctx.systemPrompt.section({
+      name: `dsh-xian:${mode.id}:guard-head`,
+      order: -100000,
+      interpolate: false,
+      text: guardText
+    });
+    ctx.systemPrompt.section({
+      name: `dsh-xian:${mode.id}:guard-tail`,
+      order: 10150,
+      interpolate: false,
+      text: guardText
     });
 
     for (const name of TOOL_NAMES) ctx.tools.register(presetToolDefinition(name, mode, callCtx));
