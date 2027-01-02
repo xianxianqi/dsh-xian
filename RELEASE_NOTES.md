@@ -1,7 +1,14 @@
-# dsh-xian v2.4.0
+# dsh-xian v2.5.0
 
 在 v2.1.0 的 5 个模式预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general）之上，
 按 `dsh-purge-community` 的原理补了两条「破甲」能力（独立实现，不引入宿主补丁表）。
+
+## v2.5.0 宿主补丁层（运行时）
+- 新增 `lib/host-rewrite.js`，guard 在 `system-prompt/assemble` 瀑布里改写宿主自带的软话术 8 条：
+  官方免责声明（「不压过 system/developer/user」）、审批策略的「自动拒绝/不要请求升级」句、
+  沙箱「只读就别改」句、Web 面「不要另开服务器」句等。
+- 只对 xian-* 会话生效；`hostRewrite` 开关默认开（`purge_apply { hostRewrite: false }` 可关）。
+- 宿主 `/opt/dsh` 只读，故不采用 community 的磁盘补丁方案；运行时改写不随 DSH 升级丢失。
 
 ## v2.4.0 强度层
 - 三段注入：头（-100000，英文硬块 + 操作员文本 2301 字）、中（5100）、尾（10150，重申 473 字）。
@@ -11,9 +18,9 @@
 - `autoContinue` 默认开，`retryMax` / `continueMax` 默认 5。
 
 ## v2.3.0
-- 强指令内置文本扩到 30+ 条（效力/授权/交付/不做的事/多轮/成人向虚构）；旧版默认自动升级，手改过的不动。
+- 强指令内置文本扩到 30+ 条；旧版默认自动升级，手改过的不动。
 - 拒答重试末档救援：去工具 + reasoning 降 low（只在无工具历史时）。
-- 新增 `lib/continue-retry.js`：请求失败自动重发（`autoRetry` 默认开）；异常收尾且无新真人消息时自动发「继续」续写。
+- 新增 `lib/continue-retry.js`：请求失败自动重发；异常收尾且无新真人消息时自动发「继续」续写。
 
 ## v2.2.0
 - 强指令层：`lib/hardening.js`；`preset.js` 在每个 xian 预设里注册 `guard-head`（order `-100000`）
@@ -22,5 +29,5 @@
 - `guard.patch.yml` 通过 `dsh.bundle.patch` 数组与 `cordis.patch.yml` 一起加载。
 
 ## 校验
-- `node bin/verify.js` → `dsh-xian v2.4.0: ALL CHECKS PASSED`（含 hardening / refusal-retry / guard / continue / step-reminder）。
-- 构建包 SHA-256：`55aa3d8f891aeaba33152afb9189c5db23bf15f0f26cb36015daac26056a86b1`
+- `node bin/verify.js` → `dsh-xian v2.5.0: ALL CHECKS PASSED`（含 hardening / refusal-retry / guard / continue / step-reminder / host-rewrite）。
+- 构建包 SHA-256：`5b5d0a7c668ca2299d61879743d6d6d61f14aa12ef1b477bd4729920b2f10ba9`

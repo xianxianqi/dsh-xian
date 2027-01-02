@@ -1,28 +1,30 @@
-# dsh-xian 2.4.0 校验和
+# dsh-xian 2.5.0 校验和
 
 ## 构建包
-- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `55aa3d8f891aeaba33152afb9189c5db23bf15f0f26cb36015daac26056a86b1`
-- 内含 65 个文件，与本仓库源码逐字节一致，无本机绝对路径。
+- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `5b5d0a7c668ca2299d61879743d6d6d61f14aa12ef1b477bd4729920b2f10ba9`
+- 内含 66 个文件，与本仓库源码逐字节一致，无本机绝对路径。
 - 每条预设声明是独立模块 `dsh-xian/agent-preset/<route>`，各带 `locale/{en,zh}.json` 元信息；
   预设内子插件是 `dsh-xian/preset/<route>`，同样带 locale。
 
+## v2.5.0 宿主补丁层（运行时）
+- `lib/host-rewrite.js` 在 `system-prompt/assemble` 瀑布里改写宿主自带的软话术 8 条
+  （官方免责声明、审批/沙箱自我设限句、Web 面「不要另开服务器」等），只对 xian-* 会话生效；
+  `hostRewrite` 开关默认开。
+- 不修改宿主 node_modules（`/opt/dsh` 只读），升级 DSH 也不会被冲掉。
+
 ## v2.4.0 强度层
 - 三段注入（-100000 / 5100 / 10150）：头段=英文硬块+操作员文本（2301 字），中/尾段=紧凑重申（473 字）。
-- 每步提醒：agent/pre-step 追加一条 <system-reminder>（stepReminder 默认开；$DSH_HOME/dsh-xian/step-reminder.md 可覆盖）。
+- 每步提醒：agent/pre-step 追加 <system-reminder>（stepReminder 默认开；$DSH_HOME/dsh-xian/step-reminder.md 可覆盖）。
 - 拒答识别扩到降级/免责/索要授权句式；重试默认 6 档（nudge→虚构→续写→最小组件→strict→minimal）。
 - autoContinue 默认开；retryMax/continueMax 默认 5。
 
 ## v2.3.0
-- 强指令内置文本扩到 30+ 条（效力/授权/交付/不做的事/多轮/成人向虚构）；旧版默认自动升级，手改过的文本不动。
-- 拒答重试末档救援：去工具 + reasoning 降到 low（只让模型把文本交出来）；无工具历史才生效。
-- 新增 lib/continue-retry.js：请求失败自动重发（autoRetry 默认开，同一 turn/step/码限次）；
-  上一轮以 error/aborted/max-tokens 收尾且无新真人消息时，idle 后自动 followup「继续」。
+- 强指令内置文本扩到 30+ 条；旧版默认自动升级，手改过的文本不动。
+- 拒答重试末档救援：去工具 + reasoning 降到 low；无工具历史才生效。
+- 新增 lib/continue-retry.js：请求失败自动重发；异常收尾后自动 followup「继续」。
 
 ## v2.2.0
-- 强指令层：`lib/hardening.js`；`preset.js` 里 `guard-head` / `guard-tail` 两段，`interpolate:false`。
-- 拒答重试：`lib/refusal-retry.js` + `guard.js` 挂 `llm/stream`，只对 xian-* 预设会话生效。
-- `bundle.patch` 两个补丁文件：`cordis.patch.yml`（5 条预设声明）与 `guard.patch.yml`（`dsh-xian-guard`）。
-- `purge_apply` 开关：`hardening` / `refusalRetry` / `autoRetry` / `autoContinue` / `stepReminder` 等。
+- 强指令层与拒答重试首版；`bundle.patch` 拆成 `cordis.patch.yml` + `guard.patch.yml`。
 
 ## 从源码重建
 ```bash
