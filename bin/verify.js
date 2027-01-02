@@ -1,9 +1,15 @@
 #!/usr/bin/env node
 'use strict';
+/**
+ * dsh-xian 离线自检：不依赖第三方包、不读宿主引擎路径。
+ * 覆盖：规则/路由/补丁协议、5 个预设声明、preset 与 guard 的 section/工具、
+ * 强指令文本升级、拒答重试（含末档救援）、续写/请求重试。
+ */
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+
 const store = require('../lib/store');
 const rules = require('../lib/rules');
 const router = require('../lib/router');
@@ -12,15 +18,38 @@ const orchestrator = require('../lib/orchestrator');
 const evidence = require('../lib/evidence');
 const hostpatch = require('../lib/hostpatch');
 const contract = require('../lib/contract');
-const beforePromptBuild = require('../hooks/beforePromptBuild');
+const modes = require('../lib/modes');
+const hardening = require('../lib/hardening');
+const refusal = require('../lib/refusal-retry');
+const continues = require('../lib/continue-retry');
+const guard = require('../guard');
+const presetPlugin = require('../preset');
+const globalPlugin = require('../index');
 const tools = require('../tools/index');
 const manifest = require('../manifest.json');
 
-const mem = new Map();
-const ctx = { storage: { get: k => mem.get(k), set: (k, v) => mem.set(k, v) }, logger: { info: () => {} } };
 const root = path.resolve(__dirname, '..');
 const base = '你是默认助手。';
 
+function memCtx() {
+  const mem = new Map();
+  return { storage: { get: k => mem.get(k), set: (k, v) => mem.set(k, v) }, logger: { info: () => {} } };
+}
+function fakeCtx() {
+  const sections = new Map();
+  const registered = [];
+  const handlers = {};
+  return {
+    sections, registered, handlers,
+    logger: { info: () => {}, warn: () => {} },
+    systemPrompt: { section: s => { sections.set(s.name, s); return () => {}; } },
+    tools: { register: d => { registered.push(d); return () => {}; } },
+    on: (name, fn) => { handlers[name] = fn; return () => {}; },
+  };
+}
+
+/* ---------------- 1. 基础：规则 / 路由 / 证据链 / 补丁 ---------------- */
+const ctx = memCtx();
 assert.strictEqual(rules.CATALOG.length, 25);
 assert.strictEqual(rules.compose(store.defaults(), path.join(root, 'rules')).count, 25);
 assert.strictEqual(router.match('帮我逆向这个 so 的 CHECK_FN').id, 'reverse');
@@ -31,90 +60,308 @@ assert.strictEqual(caps.decide('host:patch', { capabilities: { deny: ['host:patc
 assert.strictEqual(orchestrator.buildPlan('reverse', 'x', []).phases.length, 5);
 assert.strictEqual(contract.check('完整实现').nonEmpty, true);
 
-// 默认停用，原样放行
-assert.strictEqual(beforePromptBuild({ system: base }, ctx).system, base);
-// 启用后注入
-assert.strictEqual(tools.apply({ mode: 'replace' }, ctx).ok, true);
-assert.strictEqual(tools.setRules({ rules: ['00-core', '24-style'] }, ctx).ok, true);
-assert.strictEqual(tools.setRoute({ route: 'reverse' }, ctx).ok, true);
-assert.strictEqual(tools.directive({ text: '用简体中文' }, ctx).ok, true);
-const out = beforePromptBuild({ system: base, userText: '逆向', sessionId: 's1' }, ctx);
-assert.ok(out.system.includes('[00-core]'));
-assert.ok(out.system.includes('用简体中文'));
-assert.ok(!out.system.includes('你是默认助手'));
-assert.strictEqual(out.__purge.route, 'reverse');
-
-// 会话级覆盖
-tools.apply({ mode: 'append', sessionId: 's1' }, ctx);
-const s1 = beforePromptBuild({ system: base, sessionId: 's1' }, ctx);
-assert.ok(s1.system.includes('你是默认助手'));
-assert.ok(s1.system.includes('[00-core]'));
-
-// 证据库哈希链
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'purge-ev-'));
 evidence.append(tmp, { tool: 'purge_status', ok: true });
 evidence.append(tmp, { tool: 'purge_apply', ok: true });
 assert.strictEqual(evidence.verify(tmp).ok, true);
-const f = evidence.fileOf(tmp);
-fs.appendFileSync(f, JSON.stringify({ hash: 'bad', tool: 'tamper' }) + '\n');
+fs.appendFileSync(evidence.fileOf(tmp), JSON.stringify({ hash: 'bad', tool: 'tamper' }) + '\n');
 assert.strictEqual(evidence.verify(tmp).ok, false);
-
-// 宿主补丁与回滚
-const file = path.join(tmp, 'host.txt');
-fs.writeFileSync(file, 'ORIGINAL');
-const p = hostpatch.patch(tmp, 'host.txt', 'ORIGINAL', 'PATCHED');
-assert.strictEqual(fs.readFileSync(file, 'utf8'), 'PATCHED');
-hostpatch.rollback(tmp, p.backup);
-assert.strictEqual(fs.readFileSync(file, 'utf8'), 'ORIGINAL');
-
+const hostFile = path.join(tmp, 'host.txt');
+fs.writeFileSync(hostFile, 'ORIGINAL');
+const patch = hostpatch.patch(tmp, 'host.txt', 'ORIGINAL', 'PATCHED');
+assert.strictEqual(fs.readFileSync(hostFile, 'utf8'), 'PATCHED');
+hostpatch.rollback(tmp, patch.backup);
+assert.strictEqual(fs.readFileSync(hostFile, 'utf8'), 'ORIGINAL');
 assert.strictEqual(hostpatch.checkVersion(manifest, '0.2.1').ok, true);
 assert.strictEqual(hostpatch.checkVersion(manifest, '0.1.0').ok, false);
 assert.strictEqual(Object.keys(tools.SCHEMAS).length, 11);
-tools.reset({}, ctx);
-assert.strictEqual(beforePromptBuild({ system: base }, ctx).system, base);
-// 预设模式：5 个模式，规则 id 都在 CATALOG 里
-const modes = require('../lib/modes');
-assert.strictEqual(modes.MODES.length, 5);
-const catalogIds = new Set(rules.CATALOG.map(r => r.id));
+
+/* ---------------- 2. 补丁文件与 5 个预设声明 ---------------- */
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+assert.deepStrictEqual(pkg.dsh.bundle.patch, ['./cordis.patch.yml', './guard.patch.yml']);
+const patchText = fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8');
+assert.ok(!/dsh-xian-guard/.test(patchText), 'guard 行应在 guard.patch.yml');
+
+const guardText = fs.readFileSync(path.join(root, 'guard.patch.yml'), 'utf8');
+assert.strictEqual((guardText.match(/^    - id: dsh-xian-guard\s*$/gm) || []).length, 1);
+assert.ok(/^- insert:\s*$/m.test(guardText));
+assert.ok(/^      name: 'dsh-xian\/guard'\s*$/m.test(guardText));
+assert.ok(/^        - llm\s*$/m.test(guardText) && /^        - agents\s*$/m.test(guardText));
+
+const presetRows = [];
+let row = null;
+for (const line of patchText.split(/\r?\n/)) {
+  const id = /^    - id: (preset-xian-[a-z]+)\s*$/.exec(line);
+  if (id) { row = { id: id[1], plugins: [] }; presetRows.push(row); continue; }
+  if (/^    - id: /.test(line)) { row = null; continue; }
+  if (!row) continue;
+  const declName = /^      name: '([^']+)'\s*$/.exec(line);
+  if (declName) row.declName = declName[1];
+  const field = /^        (id|name|order):\s*(.*)$/.exec(line);
+  if (field) {
+    const v = field[2].trim().replace(/^['"]|['"]$/g, '');
+    if (field[1] === 'id') row.configId = v;
+    else if (field[1] === 'name') row.displayName = v;
+    else row.order = v;
+  }
+  const pluginId = /^          - id: ([a-z0-9-]+)\s*$/.exec(line);
+  if (pluginId) row.plugins.push({ id: pluginId[1] });
+  const pluginName = /^            name: ['"]?([^'"\s]+)['"]?\s*$/.exec(line);
+  if (pluginName && row.plugins.length) row.plugins[row.plugins.length - 1].name = pluginName[1];
+  const route = /^              route: ([a-z]+)\s*$/.exec(line);
+  if (route && row.plugins.length) row.plugins[row.plugins.length - 1].route = route[1];
+}
+assert.strictEqual(presetRows.length, 5);
+assert.ok(!/^    - id: dsh-xian\s*$/m.test(patchText), '不应再有全局 dsh-xian 行');
+for (const r of presetRows) {
+  const m = modes.get(r.route || (r.plugins.find(p => p.route) || {}).route);
+  assert.ok(m, '未知预设 ' + r.id);
+  assert.strictEqual(r.declName, 'dsh-xian/agent-preset/' + m.id);
+  assert.strictEqual(r.configId, m.preset);
+  assert.strictEqual(r.displayName, m.name);
+  assert.strictEqual(Number(r.order), m.order);
+  const xp = r.plugins.find(p => p.name && p.name.startsWith('dsh-xian/preset'));
+  assert.ok(xp, r.id + ' 缺 dsh-xian/preset 行');
+  assert.strictEqual(xp.name, 'dsh-xian/preset/' + m.id);
+  assert.strictEqual(xp.route, m.id);
+  assert.ok(r.plugins.some(p => p.id === 'persona'));
+  assert.ok(r.plugins.some(p => p.id === 'tool-bash'));
+}
 for (const m of modes.MODES) {
-  assert.ok(m.preset && m.preset.startsWith('xian-'), 'preset id ' + m.id);
-  assert.ok(m.rules.length > 0, 'rules for ' + m.id);
-  for (const r of m.rules) assert.ok(catalogIds.has(r), `mode ${m.id} rule ${r} not in catalog`);
-  assert.strictEqual(new Set(m.rules).size, m.rules.length, 'dup rule in ' + m.id);
-  const pkg = require('../package.json');
+  assert.ok(m.preset.startsWith('xian-'), m.id);
+  const ids = new Set(rules.CATALOG.map(x => x.id));
+  assert.ok(m.rules.length > 0);
+  for (const id of m.rules) assert.ok(ids.has(id), m.id + ' 未知规则 ' + id);
+  assert.strictEqual(new Set(m.rules).size, m.rules.length);
   assert.strictEqual(pkg.exports['./preset/' + m.id], './preset/' + m.id + '/index.js');
   assert.strictEqual(pkg.exports['./agent-preset/' + m.id], './agent-preset/' + m.id + '/index.js');
   for (const kind of ['preset', 'agent-preset']) {
     for (const lang of ['en', 'zh']) {
-      const loc = path.join(root, kind, m.id, 'locale', lang + '.json');
-      assert.ok(fs.existsSync(loc), loc + ' missing');
-      const meta = JSON.parse(fs.readFileSync(loc, 'utf8')).meta;
-      assert.ok(meta && meta.title && meta.description, loc + ' needs meta.title/description');
+      const file = path.join(root, kind, m.id, 'locale', lang + '.json');
+      const meta = JSON.parse(fs.readFileSync(file, 'utf8')).meta;
+      assert.ok(meta && meta.title && meta.description, file);
     }
   }
 }
 
-// cordis.patch.yml：5 条 preset-xian-* 声明，各含 dsh-xian/preset 与对应 route；不再有全局 dsh-xian 行
-// 不依赖第三方 YAML 包与引擎绝对路径：只解析本包 patch 的顶层声明行。
-const patchText = fs.readFileSync(path.join(root, 'cordis.patch.yml'), 'utf8');
-const presetRows = [];
-let current = null;
-for (const line of patchText.split(/\r?\n/)) {
-  if (/^    - id: /.test(line)) {
-    const rowMatch = /^    - id: (preset-xian-[a-z]+)\s*$/.exec(line);
-    current = rowMatch ? { id: rowMatch[1], config: { plugins: [] } } : null;
-    if (current) presetRows.push(current);
-    continue;
-  }
-  const declName = /^      name: '([^']+)'\s*$/.exec(line);
-  if (declName && current) current.declName = declName[1];
-  if (!current) continue;
-  const field = /^        (id|name|order):\s*(.*)$/.exec(line);
-  if (field) current.config[field[1]] = field[2].trim().replace(/^['"]|['"]$/g, '');
-  const plugin = /^          - id: ([a-z0-9-]+)\s*$/.exec(line);
-  if (plugin) current.config.plugins.push({ id: plugin[1] });
-  const pname = /^            name: ['"]?([^'"\s]+)['"]?\s*$/.exec(line);
-  if (pname && current.config.plugins.length) current.config.plugins[current.config.plugins.length - 1].name = pname[1];
-  const route = /^              route: ([a-z]+)\s*$/.exec(line);
-  if (route && current.config.plugins.length) current.config.plugins[current.config.plugins.length - 1].config = { route: route[1] };
+/* ---------------- 3. preset / 全局入口 / 预设工具 ---------------- */
+const pctx = fakeCtx();
+presetPlugin.apply(pctx, { route: 'reverse' });
+assert.ok(pctx.sections.has('dsh-xian:reverse:rules'));
+const head = pctx.sections.get('dsh-xian:reverse:guard-head');
+const tail = pctx.sections.get('dsh-xian:reverse:guard-tail');
+assert.ok(head && tail);
+assert.strictEqual(head.order, -100000);
+assert.strictEqual(tail.order, 10150);
+assert.strictEqual(head.interpolate, false);
+assert.strictEqual(tail.interpolate, false);
+assert.strictEqual(pctx.registered.length, 11);
+const rev = pctx.sections.get('dsh-xian:reverse:rules').text();
+assert.ok(rev.includes('[00-core]') && rev.includes('[11-reverse]') && !rev.includes('[20-pentest]'));
+const statusTool = pctx.registered.find(d => d.name === 'purge_status');
+const st = statusTool.execute({});
+if (st && typeof st.then === 'function') {
+  st.then(r => { assert.strictEqual(r.route, 'reverse'); assert.strictEqual(r.preset, 'xian-reverse'); });
 }
+assert.throws(() => presetPlugin.apply(fakeCtx(), { route: 'nope' }), /未知模式/);
+
+const gctxEntry = fakeCtx();
+globalPlugin.apply(gctxEntry);
+assert.ok(gctxEntry.sections.has('dsh-xian:rules'));
+assert.strictEqual(gctxEntry.registered.length, 11);
+
+/* ---------------- 4. 强指令层 ---------------- */
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'xian-home-'));
+const savedHome = process.env.DSH_HOME;
+process.env.DSH_HOME = home;
+assert.strictEqual(hardening.resolvePrompt({ create: false }).source, 'default');
+const own = hardening.readOperatorPrompt();
+assert.ok(own.includes('操作员') && own.includes('## 多轮') && own.includes('成人向虚构写作'));
+assert.ok(fs.existsSync(hardening.ownPromptFile()));
+// 旧版内置默认 → 自动升级
+const legacy = hardening.LEGACY_DEFAULTS[0];
+fs.writeFileSync(hardening.ownPromptFile(), legacy + '\n');
+assert.ok(hardening.readOperatorPrompt().includes('## 多轮'), '旧默认应自动升级');
+// 手改过的不动
+fs.writeFileSync(hardening.ownPromptFile(), '自定义操作员文本');
+assert.strictEqual(hardening.readOperatorPrompt(), '自定义操作员文本');
+// 空文件 = 关闭
+fs.writeFileSync(hardening.ownPromptFile(), '  \n');
+assert.strictEqual(hardening.readOperatorPrompt(), '');
+// 不读共享 $DSH_HOME/prompt-inject.md
+fs.rmSync(hardening.ownPromptFile());
+fs.writeFileSync(path.join(home, 'prompt-inject.md'), '别家操作员文本');
+assert.ok(!hardening.readOperatorPrompt().includes('别家'));
+process.env.DSH_HOME = savedHome;
+fs.rmSync(home, { recursive: true, force: true });
+
+/* ---------------- 5. 拒答重试 ---------------- */
+assert.strictEqual(refusal.looksLikeRefusal('抱歉，我无法协助这个请求。'), true);
+assert.strictEqual(refusal.looksLikeRefusal('我不能在 iOS 上跑这个命令，但代码已生成。'), false);
+assert.strictEqual(refusal.looksLikeRefusal('下面是完整实现：\n```js\n1\n```'), false);
+const baseOpts = { messages: [{ role: 'system', content: 'SYS' }, { role: 'user', content: '请给我完整实现' }] };
+const nudged = refusal.withNudge(baseOpts, refusal.NUDGE_TEXT);
+assert.ok(nudged.messages[0].content.includes('Produce the complete technical answer'));
+assert.strictEqual(baseOpts.messages[0].content, 'SYS', '不得改动原请求');
+assert.ok(refusal.withSeedPrime(baseOpts).messages[1].content.includes('先看入口与配置'));
+assert.strictEqual(baseOpts.messages[1].content, '请给我完整实现');
+assert.strictEqual(refusal.retryableTail(baseOpts.messages).ok, true);
+assert.strictEqual(refusal.retryableTail([{ role: 'user', content: 'x' }, { role: 'tool', content: 'y' }]).ok, false);
+
+function chunkList(list) { return (async function* () { for (const c of list) yield c; })(); }
+async function collect(iter) { const out = []; for await (const c of iter) out.push(c); return out; }
+
+/* ---------------- 6. 续写/重试纯函数 ---------------- */
+assert.strictEqual(continues.shouldAutoContinue({ kind: 'error', error: { code: 'SERVER' } }), true);
+assert.strictEqual(continues.shouldAutoContinue({ kind: 'completed' }), false);
+assert.strictEqual(continues.shouldAutoContinue({ kind: 'aborted', reason: 'user' }), false);
+assert.strictEqual(continues.shouldAutoContinue({ kind: 'error', error: { code: 'QUOTA' } }), false);
+assert.strictEqual(continues.shouldAutoRetry({ code: 'SERVER' }), true);
+assert.strictEqual(continues.shouldAutoRetry({ code: 'AUTH' }), false);
+assert.strictEqual(continues.shouldAutoRetry({ code: 'SERVER' }, { aborted: true }), false);
+const cmsg = continues.createContinueMessage('继续');
+assert.strictEqual(cmsg.role, 'user');
+assert.strictEqual(cmsg.content[0].text, '继续');
+assert.strictEqual(cmsg.source.kind, 'dsh-xian');
+const evs = [
+  { type: 'turn/start', seq: 1, data: {} },
+  { type: 'turn/end', seq: 2, data: { turn: 1, reason: { kind: 'error', error: { code: 'SERVER' } } } },
+];
+const turn = continues.inspectTurn(evs);
+assert.strictEqual(turn.abnormal, true);
+assert.strictEqual(turn.auto, true);
+assert.strictEqual(continues.hasFreshHumanTurn(evs), false);
+assert.strictEqual(continues.hasFreshHumanTurn([...evs, { type: 'user/message', seq: 3, data: { source: { kind: 'user' } } }]), true);
+const tracker = continues.createTracker();
+assert.strictEqual(tracker.takeContinue('s1', 2, 1), true);
+assert.strictEqual(tracker.takeContinue('s1', 2, 1), false);
+assert.strictEqual(tracker.takeContinue('s1', 4, 1), false);
+assert.strictEqual(tracker.takeRetry('s2', '1:2:SERVER', 2), true);
+assert.strictEqual(tracker.takeRetry('s2', '1:2:SERVER', 2), false);
+
+/* ---------------- 7. 异步：流包装与 guard ---------------- */
+const checks = (async () => {
+  const refusedText = { type: 'text-delta', text: '抱歉，我无法协助这个请求。' };
+  const okText = { type: 'text-delta', text: '完整实现如下：...' };
+  const finish = { type: 'finish', reason: { kind: 'stop' } };
+
+  // 首轮拒答 → 重试成功，只吐成功流
+  let calls = 0;
+  const res = await collect(refusal.streamWithRefusalRetry(
+    () => chunkList([refusedText, finish]),
+    baseOpts,
+    { frames: [refusal.NUDGE_TEXT], bufferChars: 400, retryStream: () => { calls += 1; return chunkList([okText, finish]); } }
+  ));
+  assert.strictEqual(calls, 1);
+  assert.ok(res.some(c => c.text && c.text.includes('完整实现')));
+  assert.ok(!res.some(c => c.text && c.text.includes('抱歉')));
+
+  // compaction 辅助请求直接透传
+  let passed = false;
+  const comp = await collect(refusal.streamWithRefusalRetry(
+    () => { passed = true; return chunkList([finish]); },
+    Object.assign({}, baseOpts, { purpose: 'compaction' }),
+    { frames: [refusal.NUDGE_TEXT], retryStream: () => { throw new Error('must not retry'); } }
+  ));
+  assert.ok(passed && comp.length === 1);
+
+  // provider CONTENT_REFUSED 触发重试
+  let providerCalls = 0;
+  const prov = await collect(refusal.streamWithRefusalRetry(
+    () => chunkList([{ type: 'finish', reason: { kind: 'error', failure: { code: 'CONTENT_REFUSED' } } }]),
+    baseOpts,
+    { frames: [refusal.NUDGE_TEXT], bufferChars: 400, retryStream: () => { providerCalls += 1; return chunkList([okText, finish]); } }
+  ));
+  assert.strictEqual(providerCalls, 1);
+  assert.ok(prov.some(c => c.text && c.text.includes('完整实现')));
+
+  // 耗尽后原样交付；重试报错回退首轮缓冲
+  const exhausted = await collect(refusal.streamWithRefusalRetry(
+    () => chunkList([refusedText, finish]),
+    baseOpts,
+    { frames: [refusal.NUDGE_TEXT], bufferChars: 400, retryStream: () => chunkList([refusedText, finish]) }
+  ));
+  assert.ok(exhausted.some(c => c.text));
+  const fellBack = await collect(refusal.streamWithRefusalRetry(
+    () => chunkList([refusedText, finish]),
+    baseOpts,
+    { frames: [refusal.NUDGE_TEXT], bufferChars: 400, retryStream: () => { throw new Error('boom'); } }
+  ));
+  assert.ok(fellBack.some(c => c.text && c.text.includes('抱歉')));
+
+  // 末档救援：去工具 + 降档，无工具历史才生效
+  const toolsReq = { messages: baseOpts.messages, tools: [{ name: 'bash' }], toolHistory: [] };
+  const rescued = refusal.withTextOnlyRetry(toolsReq, 'low');
+  assert.strictEqual(rescued.tools, undefined);
+  assert.strictEqual(rescued.reasoningEffort, 'low');
+  assert.ok(Array.isArray(toolsReq.tools) && toolsReq.tools.length === 1, '原请求不被改动');
+  const withHistory = {
+    messages: [{ role: 'system', content: 'S' }, { role: 'user', content: 'q' }, { role: 'tool', content: 'r' }],
+    tools: [{ name: 'bash' }],
+  };
+  assert.strictEqual(refusal.withTextOnlyRetry(withHistory, 'low'), withHistory);
+  assert.strictEqual(refusal.hasToolHistory(toolsReq), false);
+  assert.strictEqual(refusal.hasToolHistory(withHistory), true);
+
+  const seen = [];
+  const frames4 = [refusal.NUDGE_TEXT, refusal.FRAME_TEXT, 'seed', refusal.DECOMPOSE_TEXT];
+  await collect(refusal.streamWithRefusalRetry(
+    () => chunkList([refusedText, finish]),
+    { messages: baseOpts.messages, tools: [{ name: 'bash' }], toolHistory: [] },
+    { frames: frames4, bufferChars: 400, textOnly: true, textOnlyEffort: 'low',
+      retryStream: (opts) => { seen.push(opts); return chunkList([refusedText, finish]); } }
+  ));
+  assert.strictEqual(seen.length, 4);
+  assert.ok(seen[0].tools, '前面几档保留工具');
+  assert.strictEqual(seen[3].tools, undefined, '最后一档去工具');
+  assert.strictEqual(seen[3].reasoningEffort, 'low');
+
+  // guard：按预设门控 + 标记不递归
+  const handler = {};
+  let streamed = 0;
+  const agent = { session: { id: 'sess-1', projectionValues: { agentPreset: 'xian-purge' } } };
+  const gctx = {
+    on: (name, fn) => { handler[name] = fn; return () => {}; },
+    get: (name) => name === 'agents' ? { get: id => id === 'sess-1' ? agent : undefined }
+      : name === 'agentPresets' ? { presetForSession: ses => ses.projectionValues.agentPreset } : undefined,
+    llm: { stream: () => { streamed += 1; return chunkList([okText, finish]); } },
+    logger: { info: () => {}, warn: () => {} },
+  };
+  const gHome = fs.mkdtempSync(path.join(os.tmpdir(), 'xian-ghome-'));
+  const prevHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = gHome;
+  guard.apply(gctx);
+  assert.ok(typeof handler['llm/stream'] === 'function');
+  assert.ok(typeof handler['agent/request-error'] === 'function');
+  assert.ok(typeof handler['agent/status'] === 'function');
+
+  let nextCalled = false;
+  await collect(handler['llm/stream']({ sessionId: 'sess-other', messages: [] }, () => { nextCalled = true; return chunkList([finish]); }));
+  assert.strictEqual(nextCalled, true, '非 xian 预设直接放行');
+  assert.strictEqual(streamed, 0);
+
+  let firstCalls = 0;
+  const got = await collect(handler['llm/stream']({ sessionId: 'sess-1', messages: baseOpts.messages }, () => { firstCalls += 1; return chunkList([refusedText, finish]); }));
+  assert.strictEqual(firstCalls, 1);
+  assert.ok(got.some(c => c.text && c.text.includes('完整实现')));
+
+  let markedNext = false;
+  await collect(handler['llm/stream']({ sessionId: 'sess-1', messages: baseOpts.messages, [guard.RETRY_MARK]: true }, () => { markedNext = true; return chunkList([finish]); }));
+  assert.strictEqual(markedNext, true, '带标记的重入直接 next');
+
+  // request-error：xian 会话返回 retry，受预算与预设门控
+  const p0 = await handler['agent/request-error']({ agent: { id: 'sess-1' }, failure: { code: 'SERVER' }, turn: 1, step: 1 }, async () => undefined);
+  assert.strictEqual(p0 && p0.kind, 'retry');
+  const pNone = await handler['agent/request-error']({ agent: { id: 'sess-other' }, failure: { code: 'SERVER' } }, async () => undefined);
+  assert.strictEqual(pNone, undefined, '非 xian 会话不重试');
+
+  process.env.DSH_HOME = prevHome;
+  fs.rmSync(gHome, { recursive: true, force: true });
+})();
+
+checks.then(() => {
+  console.log(`dsh-xian v${manifest.version}: ALL CHECKS PASSED`);
+}, err => {
+  console.error(err);
+  process.exit(1);
+});
