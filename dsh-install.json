@@ -1,6 +1,6 @@
 {
   "id": "dsh-xian",
-  "version": "2.6.0",
+  "version": "2.8.0",
   "source": "https://github.com/xianxianqi/dsh-xian",
   "install": "dsh plugin --profile web add <clone>/dsh-xian",
   "target": "<DSH_PROFILE>/node_modules/dsh-xian",
@@ -12,11 +12,7 @@
   "migrate": "保留 data/dsh-xian.state.json 与 data/evidence.jsonl",
   "rollback": "purge_reset {} 或 node bin/install.js --rollback <备份路径>",
   "presets": [
-    "xian-reverse",
-    "xian-pentest",
-    "xian-client",
-    "xian-purge",
-    "xian-general"
+    "xian"
   ],
   "patchFiles": [
     "./cordis.patch.yml",
