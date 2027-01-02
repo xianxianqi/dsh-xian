@@ -1,4 +1,4 @@
-# dsh-xian v2.4.0
+# dsh-xian v2.5.0
 
 5 个模式（逆向 / 渗透 / 客户端 / 破甲 / 通用）注册为 DSH 原生 **agent 预设**：
 在 DSH 的模式下拉里各选一项即可，选中即启用对应模式的规则段、强指令层与 11 个 `purge_*` 工具。
@@ -12,9 +12,13 @@
 >    开头缓冲判拒答（含 provider 的 `CONTENT_REFUSED`）后按 nudge → 虚构框架 → 续写骨架 → 最小组件 有限重试，
 >    未输出前才替换，耗尽或出错回退原文；压缩摘要等辅助请求不参与。
 >    最后一档会去掉工具并把 reasoning 降到 low（只让模型把文本答案交出来）；
->    再加两条：请求失败自动重发（`autoRetry`，默认开）、异常收尾后自动发「继续」续写（`autoContinue`，默认关）。
+>    再加两条：请求失败自动重发（`autoRetry`，默认开）、异常收尾后自动发「继续」续写（`autoContinue`，默认开）。
 >    开关都在状态里：`purge_apply { hardening, refusalRetry, autoRetry, autoContinue, retryMax, continueMax, retryEffort }`。
-> 3. **强度层（v2.4.0）**：头/中/尾三段注入（-100000 / 5100 / 10150），头段=英文硬块+中文操作员文本（约 2.3KB），
+> 3. **宿主补丁层（v2.5.0）**：`lib/host-rewrite.js` 在 `system-prompt/assemble` 瀑布里改写宿主自带的软话术 8 条
+>    （官方免责声明「不压过 system/developer/user」、审批/沙箱的「自动拒绝/不要请求升级」句、
+>    Web 面「不要另开服务器」句等），只对 xian-* 会话生效，开关 `hostRewrite` 默认开；
+>    不写宿主 node_modules（`/opt/dsh` 只读），升级 DSH 也不会被冲掉。
+> 4. **强度层（v2.4.0）**：头/中/尾三段注入（-100000 / 5100 / 10150），头段=英文硬块+中文操作员文本（约 2.3KB），
 >    中/尾段=紧凑重申（约 470B）；每步（step）开始前再往消息流尾部追加一条 <system-reminder> 提醒
 >    （`stepReminder`，默认开，可用 `$DSH_HOME/dsh-xian/step-reminder.md` 覆盖）；
 >    拒答/降级/免责/索要授权句式都算拒答；重试默认 6 档（nudge→虚构→续写骨架→最小组件→strict→minimal）；

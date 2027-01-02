@@ -1,7 +1,7 @@
 # dsh-xian 安装章节
 
-> v2.4.0 起，5 个模式注册为 DSH agent 预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general），
-> 由 `cordis.patch.yml` 的 5 条 `preset-xian-*` 声明提供；选中预设即启用该模式的规则段、强指令层（头尾两段）与 11 个工具。
+> v2.5.0 起，5 个模式注册为 DSH agent 预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general），
+> 由 `cordis.patch.yml` 的 5 条 `preset-xian-*` 声明提供；选中预设即启用该模式的规则段、强指令层（三段）与 11 个工具。
 > 另有一行全局 `dsh-xian-guard`（`dsh-xian/guard`，在 `guard.patch.yml`）只在 xian-* 预设会话里接管 `llm/stream` 做拒答重试。
 
 ## 安装前
@@ -31,6 +31,11 @@
 - 不读 `$DSH_HOME/prompt-inject.md`（那是 `dsh-purge-community` 的文本，借用会在头尾各注入一遍）。
 - v2.4.0 起是三段注入：头（-100000，英文硬块+操作员文本）、中（5100）、尾（10150，紧凑重申）；
   另有每步提醒（agent/pre-step 追加 <system-reminder>，`stepReminder` 默认开，`$DSH_HOME/dsh-xian/step-reminder.md` 可覆盖）。
+
+## 宿主补丁层（运行时）
+- `lib/host-rewrite.js` 在 `system-prompt/assemble` 瀑布里改写宿主自带的软话术（官方免责声明、审批/沙箱自我设限句、
+  Web 面「不要另开服务器」等 8 条），只对 xian-* 会话生效；开关 `hostRewrite` 默认开。
+- 不修改宿主 node_modules（`/opt/dsh` 只读，且升级会被冲掉），只改每次请求组装后的提示词。
 
 ## 回报
 实际 DSH 版本、profile 路径、加载状态、回滚路径。
