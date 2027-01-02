@@ -1,7 +1,22 @@
-# dsh-xian v2.6.0
+# dsh-xian v2.8.0
 
 在 v2.1.0 的 5 个模式预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general）之上，
 按 `dsh-purge-community` 的原理补了两条「破甲」能力（独立实现，不引入宿主补丁表）。
+
+## v2.8.0 法律文书
+- 新增 `purge_doc` 工具（第 12 个）：notice（提前解除合同通知书）/ complaint（民事起诉状）/ takedown（投诉下架）。
+- `lib/legal-docs.js`：模板 + 缺项检查（missing），不编造事实/证据/法条。
+- `lib/pdf-mini.js`：纯 Node 零依赖 PDF 生成（Adobe-GB1 CID 字体、A4、自动分页、可选中复制）。
+- PDF 输出到 `$DSH_HOME/dsh-xian/docs/<name>-<时间戳>.pdf`；也可 `format: "text"` 返回纯文本。
+- 文件数 43 → 45。
+
+## v2.7.0 预设合并
+- 5 个模式合并为 1 个 agent 预设 `xian`（宪宪的破甲模式），`order: 60`，25 类规则全开。
+- `cordis.patch.yml` 只剩 1 条 `preset-xian`；旧 `preset-xian-*` 声明、`package.json` exports、
+  `agent-preset/*` 与 `preset/*` 目录全部删除；`lib/modes.js` 保留 5 个 VIEWS 供工具/legacy 查询。
+- 新模块：`agent-preset/xian`、`preset/xian`，各带 `locale/{en,zh}.json`。
+- 合并预设的规则段含全部 25 类（[00-core] … [24-style]）；persona 改成先判路由再按该路规则交付。
+- 文件数 67 → 43。
 
 ## v2.6.0 可移植性
 - `license: MIT` 写入 package/plugin/manifest；`LICENSE` 随包发布。
@@ -35,5 +50,5 @@
 - `guard.patch.yml` 通过 `dsh.bundle.patch` 数组与 `cordis.patch.yml` 一起加载。
 
 ## 校验
-- `node bin/verify.js` → `dsh-xian v2.6.0: ALL CHECKS PASSED`（含 hardening / refusal-retry / guard / continue / step-reminder / host-rewrite）。
-- 构建包 SHA-256：`dc11729f0bd0fbc163147c6637811e0952f8f677f5252a2bf962a03939c13251`
+- `node bin/verify.js` → `dsh-xian v2.8.0: ALL CHECKS PASSED`（含 hardening / refusal-retry / guard / continue / step-reminder / host-rewrite / legal-docs / pdf）。
+- 构建包 SHA-256：`86c5a924945ffad1c9c756c97200f23941c70c452b6baca1bee3d0a6bf46a76a`

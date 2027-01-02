@@ -1,10 +1,20 @@
-# dsh-xian 2.6.0 校验和
+# dsh-xian 2.8.0 校验和
 
 ## 构建包
-- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `dc11729f0bd0fbc163147c6637811e0952f8f677f5252a2bf962a03939c13251`
-- 内含 67 个文件，与本仓库源码逐字节一致，无本机绝对路径。
+- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `86c5a924945ffad1c9c756c97200f23941c70c452b6baca1bee3d0a6bf46a76a`
+- 内含 45 个文件，与本仓库源码逐字节一致，无本机绝对路径。
 - 每条预设声明是独立模块 `dsh-xian/agent-preset/<route>`，各带 `locale/{en,zh}.json` 元信息；
   预设内子插件是 `dsh-xian/preset/<route>`，同样带 locale。
+
+## v2.8.0 法律文书
+- 新增 `purge_doc`（第 12 个工具）：notice / complaint / takedown 三类模板。
+- `lib/legal-docs.js`（模板 + 缺项清单）+ `lib/pdf-mini.js`（零依赖 PDF，Adobe-GB1 CID 字体，A4，自动分页）。
+- PDF 落 `$DSH_HOME/dsh-xian/docs/`；未给字段写【待填写】并列入 missing。
+
+## v2.7.0 预设合并
+- 5 个模式（reverse/pentest/client/purge/general）合并为 1 个 agent 预设 `xian`（宪宪的破甲模式），order 60。
+- 25 类规则全开；旧 5 个预设 id 从 patch、exports、目录删除，仅作为 VIEWS 留在 lib/modes.js。
+- 文件数 67 → 43。
 
 ## v2.6.0 可移植性
 - 补 `license: MIT`（package/plugin/manifest）与 `LICENSE` 文件，并列入 `files`。
