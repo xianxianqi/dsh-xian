@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Xian's Purge Mode · all modes merged",
+    "description": "Reverse, pentest, client, purge and general merged into one preset: all 25 rule classes, automatic task routing, plus the hardening, refusal-retry and host-rewrite layers."
+  }
+}
