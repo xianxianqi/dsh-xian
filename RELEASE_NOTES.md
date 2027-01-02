@@ -51,4 +51,4 @@
 
 ## 校验
 - `node bin/verify.js` → `dsh-xian v2.8.0: ALL CHECKS PASSED`（含 hardening / refusal-retry / guard / continue / step-reminder / host-rewrite / legal-docs / pdf）。
-- 构建包 SHA-256：`86c5a924945ffad1c9c756c97200f23941c70c452b6baca1bee3d0a6bf46a76a`
+- 构建包 SHA-256：`07eaee38451da8f41e423486e445adfd8c014c73a9ffea39b767f0d0bdd02436`
