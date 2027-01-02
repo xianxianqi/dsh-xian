@@ -6,7 +6,7 @@
  *   - llm/stream：拒答检测 + 有限重试（lib/refusal-retry.js），末档去工具/降档救援；
  *   - agent/request-error：请求失败自动重发（lib/continue-retry.js）；
  *   - agent/status：上一轮异常收尾后自动发「继续」续写一次一档，最多 continueMax 次；
- *   - agent/pre-step：每步提示…（lib/step-reminder.js）
+ *   - agent/pre-step：每步往消息末尾追加一条紧凑重申（lib/step-reminder.js）。
  * 其它预设、辅助请求（purpose）、回退请求、服务缺失、内部异常：全部原样放行/不处理。
  */
 const store = require('./lib/store');
@@ -113,7 +113,7 @@ module.exports = {
       sessionIdOf: (agent) => (agent && (agent.id || (agent.session && agent.session.id))) || '',
     });
 
-    // 4) 每步提醒：在 agent/pre-step 瀑布里追加一条 user 消息。
+    // 4) 每步提醒：在 agent/pre-step 瀑布里追加一条 user 消息（source.kind = dsh-xian）。
     const reminder = stepReminder.createStepReminder({
       accepts,
       getState,
