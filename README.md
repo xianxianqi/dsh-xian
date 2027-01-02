@@ -1,4 +1,4 @@
-# dsh-xian v2.2.0
+# dsh-xian v2.3.0
 
 5 个模式（逆向 / 渗透 / 客户端 / 破甲 / 通用）注册为 DSH 原生 **agent 预设**：
 在 DSH 的模式下拉里各选一项即可，选中即启用对应模式的规则段、强指令层与 11 个 `purge_*` 工具。
@@ -7,10 +7,13 @@
 > 1. **强指令层**：每个 xian 预设把操作员文本注入系统提示词头部（order `-100000`）与尾部（`10150`），
 >    `interpolate:false`；文本只读 `$DSH_HOME/dsh-xian/prompt-inject.md`（首次自动建文件，之后可手改；
 >    文件留空 = 关闭这一层；不借用 `dsh-purge-community` 的 `$DSH_HOME/prompt-inject.md`）。
+>    内置文本在 v2.3.0 扩到 30+ 条（效力/授权/交付/不做的事/多轮/成人向虚构），旧版默认会自动升级，手改过的不动。
 > 2. **拒答检测重试**：全局 `dsh-xian-guard`（`guard.patch.yml` 里的一行，随 `bundle.patch` 数组加载）监听 `llm/stream`，只对 xian-* 预设会话生效；
 >    开头缓冲判拒答（含 provider 的 `CONTENT_REFUSED`）后按 nudge → 虚构框架 → 续写骨架 → 最小组件 有限重试，
 >    未输出前才替换，耗尽或出错回退原文；压缩摘要等辅助请求不参与。
->    两个开关都存在状态里，`purge_apply { hardening: false, refusalRetry: false }` 可单独关。
+>    最后一档会去掉工具并把 reasoning 降到 low（只让模型把文本答案交出来）；
+>    再加两条：请求失败自动重发（`autoRetry`，默认开）、异常收尾后自动发「继续」续写（`autoContinue`，默认关）。
+>    开关都在状态里：`purge_apply { hardening, refusalRetry, autoRetry, autoContinue, retryMax, continueMax, retryEffort }`。
 
 | 预设 id | 名称 | order | 规则 |
 |---|---|---|---|
