@@ -18,4 +18,4 @@
 
 ## 校验
 - `node bin/verify.js` → `dsh-xian v2.2.0: ALL CHECKS PASSED`（含 hardening / refusal-retry / guard 单测）。
-- 构建包 SHA-256：`e2d472b31b82fbf01cc518f7107add2d7c297086b31b44a36c9a6dc86ad35574`
+- 构建包 SHA-256：`221716b6ae38bf1525384f7d94ceb2d3c25ef3fae9f6cc6ee6ca5ef31c9375e8`

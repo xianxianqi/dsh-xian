@@ -1,7 +1,7 @@
 # dsh-xian 2.2.0 校验和
 
 ## 构建包
-- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `e2d472b31b82fbf01cc518f7107add2d7c297086b31b44a36c9a6dc86ad35574`
+- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `221716b6ae38bf1525384f7d94ceb2d3c25ef3fae9f6cc6ee6ca5ef31c9375e8`
 - 内含 63 个文件，与本仓库源码逐字节一致，无本机绝对路径。
 - 每条预设声明是独立模块 `dsh-xian/agent-preset/<route>`，各带 `locale/{en,zh}.json` 元信息；
   预设内子插件是 `dsh-xian/preset/<route>`，同样带 locale。
