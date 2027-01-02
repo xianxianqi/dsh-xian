@@ -1,16 +1,18 @@
 'use strict';
 /**
- * dsh-xian/guard —— 全局 llm/stream 守护（挂在 bundle patch 的顶层行 dsh-xian-guard）。
+ * dsh-xian/guard —— 全局守护（挂在 bundle patch 的顶层行 dsh-xian-guard）。
  *
- * 只对正在使用 5 个 xian-* 预设的会话生效，且 hardening / refusalRetry 未被关闭时：
- *   - 给 llm/stream 套一层拒答检测 + 有限重试（lib/refusal-retry.js）；
- *   - 重试走 ctx.llm.stream() 新开一条请求（Cordis 的 next 只能调一次）。
- * 其它预设、辅助请求（purpose）、回退请求、服务缺失、内部异常：全部原样放行。
+ * 只对正在使用 5 个 xian-* 预设的会话生效，且对应开关未关闭时：
+ *   - llm/stream：拒答检测 + 有限重试（lib/refusal-retry.js），末档去工具/降档救援；
+ *   - agent/request-error：请求失败自动重发（lib/continue-retry.js）；
+ *   - agent/status：上一轮异常收尾后自动发「继续」续写一次一档，最多 continueMax 次。
+ * 其它预设、辅助请求（purpose）、回退请求、服务缺失、内部异常：全部原样放行/不处理。
  */
 const store = require('./lib/store');
 const { MODES } = require('./lib/modes');
 const { createFileStorage } = require('./lib/file-storage');
 const { streamWithRefusalRetry } = require('./lib/refusal-retry');
+const { installContinueRetry } = require('./lib/continue-retry');
 const evidence = require('./lib/evidence');
 const { dataDir } = require('./lib/paths');
 
@@ -62,15 +64,25 @@ module.exports = {
   RETRY_MARK,
   XIAN_PRESETS,
   presetOf,
+  audit,
   apply(ctx) {
     const storage = createFileStorage(__dirname);
+    const accepts = (agent) => {
+      if (!agent) return false;
+      const sid = agent.id || (agent.session && agent.session.id) || '';
+      return XIAN_PRESETS.has(presetOf(ctx, sid));
+    };
+    const getState = () => {
+      try { return store.load(storage); } catch (_) { return {}; }
+    };
+
+    // 1) 拒答检测 + 有限重试 + 末档去工具/降档救援
     ctx.on('llm/stream', (options, next) => {
       if (options && options[RETRY_MARK]) return next();
       if (options && typeof options.purpose === 'string' && options.purpose.trim()) return next();
       const preset = presetOf(ctx, options && options.sessionId);
       if (!XIAN_PRESETS.has(preset)) return next();
-      let state;
-      try { state = store.load(storage); } catch (_) { return next(); }
+      const state = getState();
       if (state.hardening === false || state.refusalRetry === false) return next();
       const first = next();
       const retryStream = (opts) => {
@@ -82,7 +94,19 @@ module.exports = {
         retryStream,
         audit,
         bufferChars: 400,
+        // 最后一档去掉工具并降 reasoning 档：只让模型把文本答案交付出来。
+        textOnly: true,
+        textOnlyEffort: typeof state.retryEffort === 'string' && state.retryEffort
+          ? state.retryEffort : 'low',
       });
+    });
+
+    // 2) 请求失败自动重发 + 3) 异常收尾后自动「继续」
+    installContinueRetry(ctx, {
+      accepts,
+      getState,
+      audit,
+      sessionIdOf: (agent) => (agent && (agent.id || (agent.session && agent.session.id))) || '',
     });
   }
 };
