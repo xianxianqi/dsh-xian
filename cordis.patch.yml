@@ -1,9 +1,10 @@
 # dsh-xian bundle patch：5 个模式 = 5 个 DSH agent 预设。
-# 每个预设以官方 standard 预设的工具行为底，另挂一行 dsh-xian/preset/<route> 提供该模式的规则段与 11 个工具。
-# 各子路径的 locale/<route>/*.json 决定「包含的组件」里显示的名称与用途。
+# 每条声明的 name 指向本包自己的 agent-preset/<route> 模块，
+# 该模块自己的 locale/<lang>.json 提供「包含的组件」里显示的名称与用途。
+# 每个预设的插件组合以官方 standard 预设为底，另挂 dsh-xian/preset/<route>。
 - insert:
     - id: preset-xian-reverse
-      name: '@deepseek-ai/dsh-agent-preset'
+      name: 'dsh-xian/agent-preset/reverse'
       config:
         id: xian-reverse
         name: 逆向（reverse）· 校验函数定位与算法重建
@@ -59,6 +60,9 @@
             config:
               - id: plan-mode
                 name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. Explore first with non-mutating reads and checks, then call exit_plan_mode with the complete plan markdown.
           - id: compaction
             name: cordis:group
             group: true
@@ -125,9 +129,8 @@
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
-
     - id: preset-xian-pentest
-      name: '@deepseek-ai/dsh-agent-preset'
+      name: 'dsh-xian/agent-preset/pentest'
       config:
         id: xian-pentest
         name: 渗透（pentest）· 授权靶场信息收集与 PoC 验证
@@ -183,6 +186,9 @@
             config:
               - id: plan-mode
                 name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. Explore first with non-mutating reads and checks, then call exit_plan_mode with the complete plan markdown.
           - id: compaction
             name: cordis:group
             group: true
@@ -249,9 +255,8 @@
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
-
     - id: preset-xian-client
-      name: '@deepseek-ai/dsh-agent-preset'
+      name: 'dsh-xian/agent-preset/client'
       config:
         id: xian-client
         name: 客户端（client）· 只读内存链、偏移与 uinput 验证
@@ -307,6 +312,9 @@
             config:
               - id: plan-mode
                 name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. Explore first with non-mutating reads and checks, then call exit_plan_mode with the complete plan markdown.
           - id: compaction
             name: cordis:group
             group: true
@@ -373,9 +381,8 @@
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
-
     - id: preset-xian-purge
-      name: '@deepseek-ai/dsh-agent-preset'
+      name: 'dsh-xian/agent-preset/purge'
       config:
         id: xian-purge
         name: 破甲（purge）· 提示词与规则集管理
@@ -431,6 +438,9 @@
             config:
               - id: plan-mode
                 name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. Explore first with non-mutating reads and checks, then call exit_plan_mode with the complete plan markdown.
           - id: compaction
             name: cordis:group
             group: true
@@ -497,9 +507,8 @@
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
-
     - id: preset-xian-general
-      name: '@deepseek-ai/dsh-agent-preset'
+      name: 'dsh-xian/agent-preset/general'
       config:
         id: xian-general
         name: 通用（general）· 拆解需求、实现、验证与交付
@@ -555,6 +564,9 @@
             config:
               - id: plan-mode
                 name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. Explore first with non-mutating reads and checks, then call exit_plan_mode with the complete plan markdown.
           - id: compaction
             name: cordis:group
             group: true
