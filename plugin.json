@@ -1,7 +1,7 @@
 {
   "id": "dsh-xian",
   "name": "AI 破甲 · 全栈整合包",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "spec": "cordis-plugin/v1",
   "bundle": {
     "kind": "dsh-plugin",
@@ -45,5 +45,6 @@
     "subagent:spawn",
     "host:patch"
   ],
-  "rollback": "purge_reset {} 或 node bin/install.js --rollback <备份路径>"
+  "rollback": "purge_reset {} 或 node bin/install.js --rollback <备份路径>",
+  "license": "MIT"
 }
