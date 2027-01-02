@@ -1,0 +1,7 @@
+# dsh-xian 全局拒答重试守护：只在 xian-* 预设会话里接管 llm/stream，其它预设零干预。
+- insert:
+    - id: dsh-xian-guard
+      name: 'dsh-xian/guard'
+      inject:
+        - llm
+        - agents
