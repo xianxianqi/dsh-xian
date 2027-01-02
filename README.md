@@ -1,4 +1,4 @@
-# dsh-xian v2.5.0
+# dsh-xian v2.6.0
 
 5 个模式（逆向 / 渗透 / 客户端 / 破甲 / 通用）注册为 DSH 原生 **agent 预设**：
 在 DSH 的模式下拉里各选一项即可，选中即启用对应模式的规则段、强指令层与 11 个 `purge_*` 工具。
@@ -48,6 +48,18 @@ purge_evidence / purge_patch / purge_rollback
 rules/ 下放同名 JSON 即可覆盖规则；回滚用 purge_reset {} 或 install.js --rollback。
 `index.js` 仍保留旧的全局入口（默认停用、不随 bundle 自动挂载）；bundle 额外插入一行 `dsh-xian-guard`（`dsh-xian/guard`）。
 
+
+## 兼容性 / 前置要求
+
+- **DSH 版本**：`>=0.2.1-0 <0.5.0-0`（已在 `0.2.2-rc.5` 上验证；`engines.dsh` 由宿主按 semver 校验，预发布版计入范围）。
+- **需要的宿主服务/事件**：`systemPrompt`、`tools`、`llm`、`agents`、`system-prompt/assemble`、
+  `agent/pre-step`、`llm/stream`、`agent/request-error`、`agent/status`。缺失时插件静默不生效（不报错、不崩）。
+- **官方包**：`cordis.patch.yml` 的 5 条预设引用官方 `@deepseek-ai/dsh-*` 包（persona / tool-bash / tool-fs 等）；
+  非官方发行版缺这些包时预设挂不上。
+- **零第三方依赖**：`dependencies: {}`，不需要 `npm install`。
+- **平台**：`tool-bash` 在 Windows 上禁用、`tool-pwsh` 在非 Windows 上禁用（补丁里按 `process.platform` 条件启用）。
+- **界面**：`ui/panel.html` 只在 Web 端渲染；iOS 原生界面不显示面板，功能仍可用。
+- **许可证**：MIT（见 `LICENSE`）。
 
 ## 从 GitHub 安装
 

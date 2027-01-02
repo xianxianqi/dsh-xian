@@ -1,6 +1,6 @@
 # dsh-xian 安装章节
 
-> v2.5.0 起，5 个模式注册为 DSH agent 预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general），
+> v2.6.0 起，5 个模式注册为 DSH agent 预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general），
 > 由 `cordis.patch.yml` 的 5 条 `preset-xian-*` 声明提供；选中预设即启用该模式的规则段、强指令层（三段）与 11 个工具。
 > 另有一行全局 `dsh-xian-guard`（`dsh-xian/guard`，在 `guard.patch.yml`）只在 xian-* 预设会话里接管 `llm/stream` 做拒答重试。
 
@@ -36,6 +36,11 @@
 - `lib/host-rewrite.js` 在 `system-prompt/assemble` 瀑布里改写宿主自带的软话术（官方免责声明、审批/沙箱自我设限句、
   Web 面「不要另开服务器」等 8 条），只对 xian-* 会话生效；开关 `hostRewrite` 默认开。
 - 不修改宿主 node_modules（`/opt/dsh` 只读，且升级会被冲掉），只改每次请求组装后的提示词。
+
+## 可移植性（v2.6.0）
+- `license: MIT` 已写入 package/plugin/manifest，`LICENSE` 随包发布。
+- `checkVersion` 校验完整复合区间（上下界都看）。
+- `bin/install.js` 动态探测 DSH 版本（`DSH_VERSION` / 相邻包 / `/opt` / PATH 兜底），不写死版本号。
 
 ## 回报
 实际 DSH 版本、profile 路径、加载状态、回滚路径。
