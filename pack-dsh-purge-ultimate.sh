@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
-# dsh-xian 2.1.0 一键打包脚本：从当前目录还原 dsh-xian/ 并生成 dsh-xian.dsh-plugin.tgz。
+# dsh-xian 一键打包脚本（仓库根目录即包本身）。
 # 用法：bash pack-dsh-purge-ultimate.sh
-# 说明：仓库本身即完整源码；本脚本为独立分发时的离线重建入口。
+# 先在当前仓库跑离线自检，再把整包打成 dsh-xian.dsh-plugin.tgz 并解压复验。
 set -euo pipefail
-ROOT="${1:-dsh-xian}"
-if [ -d "$ROOT" ] && [ -f "$ROOT/package.json" ]; then
-  echo "已存在 $ROOT，直接校验并打包"
-else
-  echo "请先从 GitHub 仓库 https://github.com/xianxianqi/dsh-xian 获取源码并确保 $ROOT 目录完整"
+if [ ! -f package.json ] || [ ! -f bin/verify.js ]; then
+  echo "请在 dsh-xian 仓库根目录运行（需要 package.json 与 bin/verify.js）" >&2
   exit 1
 fi
-chmod +x "$ROOT"/bin/*.js
+chmod +x bin/*.js
 echo "=== 离线自检 ==="
-node "$ROOT/bin/verify.js"
+node bin/verify.js
 echo "=== 打包 .tgz ==="
-tar -czf "${ROOT}.dsh-plugin.tgz" "$ROOT"
+OUT="dsh-xian.dsh-plugin.tgz"
+STAGE="$(mktemp -d)"
+mkdir -p "$STAGE/dsh-xian"
+tar -cf - --exclude='./.git' --exclude='./data' --exclude='./*.tgz' . | tar -xf - -C "$STAGE/dsh-xian"
+tar -czf "$OUT" -C "$STAGE" dsh-xian
+rm -rf "$STAGE"
 echo "=== 解压复验 ==="
 TMPD="$(mktemp -d)"
-tar -xzf "${ROOT}.dsh-plugin.tgz" -C "$TMPD"
-node "$TMPD/$ROOT/bin/verify.js"
-sha256sum "${ROOT}.dsh-plugin.tgz"
-echo "完成：${ROOT}.dsh-plugin.tgz"
+tar -xzf "$OUT" -C "$TMPD"
+node "$TMPD/dsh-xian/bin/verify.js"
+sha256sum "$OUT"
+echo "完成：$OUT"
