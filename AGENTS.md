@@ -1,7 +1,7 @@
 # dsh-xian 安装章节
 
-> v2.6.0 起，5 个模式注册为 DSH agent 预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general），
-> 由 `cordis.patch.yml` 的 5 条 `preset-xian-*` 声明提供；选中预设即启用该模式的规则段、强指令层（三段）与 11 个工具。
+> v2.8.0 起，5 个模式合并为 1 个 DSH agent 预设 `xian`（宪宪的破甲模式），
+> 由 `cordis.patch.yml` 的 1 条 `preset-xian` 声明提供；选中预设即启用 25 类规则、强指令层（三段）与 12 个工具（含 purge_doc）。
 > 另有一行全局 `dsh-xian-guard`（`dsh-xian/guard`，在 `guard.patch.yml`）只在 xian-* 预设会话里接管 `llm/stream` 做拒答重试。
 
 ## 安装前
@@ -36,6 +36,16 @@
 - `lib/host-rewrite.js` 在 `system-prompt/assemble` 瀑布里改写宿主自带的软话术（官方免责声明、审批/沙箱自我设限句、
   Web 面「不要另开服务器」等 8 条），只对 xian-* 会话生效；开关 `hostRewrite` 默认开。
 - 不修改宿主 node_modules（`/opt/dsh` 只读，且升级会被冲掉），只改每次请求组装后的提示词。
+
+## 预设合并（v2.7.0）
+- 单一 agent 预设 `xian`，order 60；25 类规则全开。
+- 旧 xian-reverse / xian-pentest / xian-client / xian-purge / xian-general 已从 patch、package.json exports、目录删除；
+  lib/modes.js 仍保留它们作为 VIEWS 视图（工具与 legacy 查询用）。
+
+## 法律文书（v2.7.0）
+- 新增 `purge_doc`（第 12 个工具）：notice / complaint / takedown 三类模板。
+- `lib/legal-docs.js`：模板 + 缺项检查；`lib/pdf-mini.js`：零依赖 PDF（Adobe-GB1 CID 字体，A4，自动分页）。
+- PDF 落 `$DSH_HOME/dsh-xian/docs/`；不编造事实/证据/法条，缺项写【待填写】并列入 missing。
 
 ## 可移植性（v2.6.0）
 - `license: MIT` 已写入 package/plugin/manifest，`LICENSE` 随包发布。

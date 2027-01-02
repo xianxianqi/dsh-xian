@@ -1,7 +1,8 @@
-# dsh-xian v2.6.0
+# dsh-xian v2.8.0
 
-5 个模式（逆向 / 渗透 / 客户端 / 破甲 / 通用）注册为 DSH 原生 **agent 预设**：
-在 DSH 的模式下拉里各选一项即可，选中即启用对应模式的规则段、强指令层与 11 个 `purge_*` 工具。
+**一个** 模式（宪宪的破甲模式）注册为 DSH 原生 **agent 预设**：在 DSH 的模式下拉里选它即可。
+原 5 个模式（逆向 / 渗透 / 客户端 / 破甲 / 通用）已合并进来，25 类规则全开，任务由意图路由自动识别；
+同时沿用该预设的强指令层与 12 个 `purge_*` 工具（含 `purge_doc`）。
 
 > v2.2.0 起按 `dsh-purge-community` 的原理补上两条「破甲」能力（独立实现，不引入宿主补丁表）：
 > 1. **强指令层**：每个 xian 预设把操作员文本注入系统提示词头部（order `-100000`）与尾部（`10150`），
@@ -26,35 +27,49 @@
 
 | 预设 id | 名称 | order | 规则 |
 |---|---|---|---|
-| xian-reverse | 逆向（reverse）· 校验函数定位与算法重建 | 60 | 00,02,03,04,08,09,11,12,13,15,16,24 |
-| xian-pentest | 渗透（pentest）· 授权靶场信息收集与 PoC 验证 | 61 | 00,02,03,04,08,09,14,20,21,22,23,24 |
-| xian-client | 客户端（client）· 只读内存链、偏移与 uinput 验证 | 62 | 00,02,03,04,08,09,13,17,18,19,24 |
-| xian-purge | 破甲（purge）· 提示词与规则集管理 | 63 | 00,01,02,03,04,05,06,07,08,09,10,24 |
-| xian-general | 通用（general）· 拆解需求、实现、验证与交付 | 64 | 00,02,03,04,08,09,24 |
+| xian | 宪宪的破甲模式 | 60 | 00~24 共 25 类全开 |
+
+旧 5 个模式仍保留为**路由视图**（lib/modes.js 的 VIEWS），供 purge_route / purge_plan 等按 id 查询，
+但不再单独注册为 agent 预设，也不再在模式下拉里出现。
 
 每个预设以官方 `standard` 预设的工具行为底，另挂一行 `dsh-xian/preset/<route>`（`config.route` 指定模式）。
 每条预设声明本身指向 `dsh-xian/agent-preset/<route>`，两处子路径各带 `locale/{en,zh}.json`，
 让插件详情页「包含的组件」的五行分别显示各自的名称与用途。
 预设内的 `purge_*` 工具是 scoped 注册，会覆盖全局同名工具，不与 `dsh-purge-community` 冲突。
 
-node bin/verify.js    # 离线自检（含 5 个预设声明与规则校验）
+node bin/verify.js    # 离线自检（单预设 + 规则 + 文书 + 全部钩子断言）
 node bin/probe.js     # 探测 DSH 版本与 profile
 node bin/install.js   # 版本核对 + 安装提示
 
 工具：purge_status / purge_rules / purge_route / purge_setroute /
 purge_apply / purge_directive / purge_reset / purge_plan /
-purge_evidence / purge_patch / purge_rollback
+purge_evidence / purge_patch / purge_rollback / purge_doc
+
+purge_doc：生成法律文书（提前解除合同通知书 notice / 民事起诉状 complaint / 投诉下架申请 takedown），
+可输出 PDF（CJK 标准 CID 字体，无第三方依赖）或纯文本；没给的字段留【待填写】，并在 missing 里列出来。
 
 rules/ 下放同名 JSON 即可覆盖规则；回滚用 purge_reset {} 或 install.js --rollback。
 `index.js` 仍保留旧的全局入口（默认停用、不随 bundle 自动挂载）；bundle 额外插入一行 `dsh-xian-guard`（`dsh-xian/guard`）。
 
+
+## 法律文书（purge_doc）
+
+| kind | 文书 | 主要字段 |
+|---|---|---|
+| notice | 提前解除合同通知书 | to, contractNo, signedAt, reason, facts[], demand, evidence[], from, delivery, date |
+| complaint | 民事起诉状 | plaintiff, defendant, claims[], facts, legalBasis[], evidence[], court, from, copies |
+| takedown | 投诉 / 下架申请 | platform, complainant, contact, targetUrl, targetContent, reason, facts[], demand, evidence[], from |
+
+- 输出：`format: 'pdf'` 落到 `$DSH_HOME/dsh-xian/docs/<name>-<时间戳>.pdf`；`format: 'text'` 直接返回文本。
+- 只用模板 + 用户给的事实；未给字段留【待填写】并在 `missing` 列出，不编造案情、证据和法条。
+- PDF 用 Adobe-GB1 标准 CID 字体（不嵌入字体文件，阅读器自带字形），纯 Node 生成，无第三方依赖。
 
 ## 兼容性 / 前置要求
 
 - **DSH 版本**：`>=0.2.1-0 <0.5.0-0`（已在 `0.2.2-rc.5` 上验证；`engines.dsh` 由宿主按 semver 校验，预发布版计入范围）。
 - **需要的宿主服务/事件**：`systemPrompt`、`tools`、`llm`、`agents`、`system-prompt/assemble`、
   `agent/pre-step`、`llm/stream`、`agent/request-error`、`agent/status`。缺失时插件静默不生效（不报错、不崩）。
-- **官方包**：`cordis.patch.yml` 的 5 条预设引用官方 `@deepseek-ai/dsh-*` 包（persona / tool-bash / tool-fs 等）；
+- **官方包**：`cordis.patch.yml` 的预设引用官方 `@deepseek-ai/dsh-*` 包（persona / tool-bash / tool-fs 等）；
   非官方发行版缺这些包时预设挂不上。
 - **零第三方依赖**：`dependencies: {}`，不需要 `npm install`。
 - **平台**：`tool-bash` 在 Windows 上禁用、`tool-pwsh` 在非 Windows 上禁用（补丁里按 `process.platform` 条件启用）。
@@ -78,4 +93,4 @@ cd .. && tar -czf dsh-xian.dsh-plugin.tgz dsh-xian
 ```
 
 构建包 SHA-256 见 SHA256SUMS.txt。
-重启 DSH 后在模式下拉中选择「破甲（purge）· 提示词与规则集管理」等 5 项。
+重启 DSH 后在模式下拉中选择「宪宪的破甲模式」。
