@@ -6,7 +6,8 @@
  *   - llm/stream：拒答检测 + 有限重试（lib/refusal-retry.js），末档去工具/降档救援；
  *   - agent/request-error：请求失败自动重发（lib/continue-retry.js）；
  *   - agent/status：上一轮异常收尾后自动发「继续」续写一次一档，最多 continueMax 次；
- *   - agent/pre-step：每步往消息末尾追加一条紧凑重申（lib/step-reminder.js）。
+ *   - agent/pre-step：每步往消息末尾追加一条紧凑重申（lib/step-reminder.js）；
+ *   - system-prompt/assemble：改写宿主自带软话术（lib/host-rewrite.js）。
  * 其它预设、辅助请求（purpose）、回退请求、服务缺失、内部异常：全部原样放行/不处理。
  */
 const store = require('./lib/store');
@@ -16,6 +17,7 @@ const { createFileStorage } = require('./lib/file-storage');
 const { streamWithRefusalRetry } = require('./lib/refusal-retry');
 const { installContinueRetry } = require('./lib/continue-retry');
 const stepReminder = require('./lib/step-reminder');
+const hostRewrite = require('./lib/host-rewrite');
 const evidence = require('./lib/evidence');
 const { dataDir } = require('./lib/paths');
 
@@ -122,5 +124,25 @@ module.exports = {
     });
     try { ctx.on('agent/pre-step', reminder.onPreStep, { global: true, prepend: true }); }
     catch (_) { try { ctx.on('agent/pre-step', reminder.onPreStep); } catch (_) {} }
+
+    // 5) 运行时宿主补丁层：在 system-prompt/assemble 瀑布里中和宿主自带的软话术。
+    const rewriteStats = {};
+    ctx.on('system-prompt/assemble', async (assembly, context, next) => {
+      const out = await next();
+      try {
+        if (!out || !out.sections) return out;
+        const session = context && context.agent && context.agent.session;
+        const sid = session && session.id;
+        if (!sid) return out;
+        if (!accepts({ id: sid, session })) return out;
+        const state = getState();
+        if (state.hostRewrite === false) return out;
+        const stats = {};
+        const nextAssembly = hostRewrite.rewriteAssembly(out, stats);
+        for (const [id, n] of Object.entries(stats)) rewriteStats[id] = (rewriteStats[id] || 0) + n;
+        if (Object.keys(stats).length) audit('host_rewrite', { stats });
+        return nextAssembly;
+      } catch (_) { return out; }
+    }, { global: true, prepend: true });
   }
 };
