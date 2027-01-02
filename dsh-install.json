@@ -1,6 +1,6 @@
 {
   "id": "dsh-xian",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "source": "https://github.com/xianxianqi/dsh-xian",
   "install": "dsh plugin --profile web add <clone>/dsh-xian",
   "target": "<DSH_PROFILE>/node_modules/dsh-xian",
