@@ -1,8 +1,8 @@
 {
   "name": "dsh-xian",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
-  "description": "dsh-xian：5 个模式注册为 DSH agent 预设（逆向/渗透/客户端/破甲/通用），每个预设带规则段、强指令层与 11 个 purge_* 工具，并在 xian-* 预设会话里启用拒答检测重试。",
+  "description": "dsh-xian：5 个模式注册为 DSH agent 预设（逆向/渗透/客户端/破甲/通用），每个预设带规则段、强指令层与 11 个 purge_* 工具；xian-* 会话里启用拒答重试（含去工具/降档救援）、请求失败自动重发与异常后自动继续。",
   "type": "commonjs",
   "main": "index.js",
   "exports": {
@@ -61,6 +61,7 @@
   "files": [
     "index.js",
     "preset.js",
+    "guard.js",
     "lib",
     "hooks",
     "tools",
@@ -70,12 +71,11 @@
     "AGENTS.md",
     "README.md",
     "cordis.patch.yml",
+    "guard.patch.yml",
     "plugin.json",
     "manifest.json",
     "dsh-install.json",
     "preset",
-    "agent-preset",
-    "guard.js",
-    "guard.patch.yml"
+    "agent-preset"
   ]
 }
