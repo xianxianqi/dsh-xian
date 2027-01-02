@@ -82,7 +82,41 @@ const pkgLicense = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), '
 assert.strictEqual(pkgLicense.license, 'MIT');
 assert.ok(fs.existsSync(path.join(root, 'LICENSE')), 'LICENSE 文件应随包发布');
 assert.ok(pkgLicense.files.includes('LICENSE'), 'package.json files 应包含 LICENSE');
-assert.strictEqual(Object.keys(tools.SCHEMAS).length, 11);
+assert.strictEqual(Object.keys(tools.SCHEMAS).length, 12, '11 个 purge_* + 1 个 purge_doc');
+
+/* ---- 1b. 法律文书（模板 + PDF） ---- */
+const legal = require('../lib/legal-docs');
+assert.deepStrictEqual(Object.keys(legal.BUILDERS), ['notice', 'complaint', 'takedown']);
+{
+  const notice = legal.toPdf('notice', { to: '某公司', contractNo: 'HT-1', reason: '未按约付款' });
+  assert.ok(notice.buffer.slice(0, 5).toString() === '%PDF-', 'notice 应输出 PDF');
+  assert.ok(notice.buffer.length > 500);
+  assert.ok(notice.buffer.includes(Buffer.from('CIDFontType0')), '应声明 CJK CID 字体');
+  assert.ok(notice.missing.length >= 1, '缺项要列出来');
+  const cp = legal.toPdf('complaint', { plaintiff: '甲', defendant: '乙' });
+  assert.ok(cp.buffer.slice(0, 5).toString() === '%PDF-');
+  const tk = legal.toText('takedown', { platform: '某平台', complainant: '甲' });
+  assert.ok(tk.text.includes('投诉') && Array.isArray(tk.missing));
+  // 缺项不编造：只给很少字段时，missing 有内容、占位符出现
+  const bare = legal.toText('notice', {});
+  assert.ok(bare.text.includes('待填写'), '没给的字段应留占位');
+  assert.ok(bare.missing.includes('对方名称（to）'));
+  // 不认识的 kind 要报错
+  assert.throws(() => legal.compose('nope', {}), /未知文书类型/);
+  // 日期中文大写
+  assert.strictEqual(legal.chineseDate('2027-01-02'), '二零二七年一月二日');
+  // 通过工具落盘
+  const home2 = fs.mkdtempSync(path.join(os.tmpdir(), 'xian-doc-'));
+  const prev2 = process.env.DSH_HOME;
+  process.env.DSH_HOME = home2;
+  const r = tools.purgeDoc({ kind: 'notice', data: { to: 'X', reason: 'Y' } }, {});
+  assert.strictEqual(r.ok, true);
+  assert.ok(fs.existsSync(r.file), 'PDF 应落盘');
+  assert.ok(r.file.endsWith('.pdf'));
+  assert.ok(fs.readFileSync(r.file).slice(0, 5).toString() === '%PDF-');
+  process.env.DSH_HOME = prev2;
+  fs.rmSync(home2, { recursive: true, force: true });
+}
 
 /* ---------------- 2. 补丁文件与 5 个预设声明 ---------------- */
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -99,7 +133,7 @@ assert.ok(/^        - llm\s*$/m.test(guardText) && /^        - agents\s*$/m.test
 const presetRows = [];
 let row = null;
 for (const line of patchText.split(/\r?\n/)) {
-  const id = /^    - id: (preset-xian-[a-z]+)\s*$/.exec(line);
+  const id = /^    - id: (preset-xian)\s*$/.exec(line);
   if (id) { row = { id: id[1], plugins: [] }; presetRows.push(row); continue; }
   if (/^    - id: /.test(line)) { row = null; continue; }
   if (!row) continue;
@@ -119,11 +153,11 @@ for (const line of patchText.split(/\r?\n/)) {
   const route = /^              route: ([a-z]+)\s*$/.exec(line);
   if (route && row.plugins.length) row.plugins[row.plugins.length - 1].route = route[1];
 }
-assert.strictEqual(presetRows.length, 5);
+assert.strictEqual(presetRows.length, 1, 'v2.7.0 起只有一个合并预设');
 assert.ok(!/^    - id: dsh-xian\s*$/m.test(patchText), '不应再有全局 dsh-xian 行');
 for (const r of presetRows) {
-  const m = modes.get(r.route || (r.plugins.find(p => p.route) || {}).route);
-  assert.ok(m, '未知预设 ' + r.id);
+  const m = modes.PRIMARY;
+  assert.ok(m, '主模式缺失');
   assert.strictEqual(r.declName, 'dsh-xian/agent-preset/' + m.id);
   assert.strictEqual(r.configId, m.preset);
   assert.strictEqual(r.displayName, m.name);
@@ -134,18 +168,35 @@ for (const r of presetRows) {
   assert.strictEqual(xp.route, m.id);
   assert.ok(r.plugins.some(p => p.id === 'persona'));
   assert.ok(r.plugins.some(p => p.id === 'tool-bash'));
+  assert.strictEqual(m.rules.length, 25, '合并预设 25 类规则全开');
 }
-for (const m of modes.MODES) {
-  assert.ok(m.preset.startsWith('xian-'), m.id);
+// 旧 5 个预设 id 不再出现在 patch 里
+for (const old of ['preset-xian-reverse', 'preset-xian-pentest', 'preset-xian-client', 'preset-xian-purge', 'preset-xian-general']) {
+  assert.ok(!new RegExp('id: ' + old + '\\b').test(patchText), old + ' 应已合并删除');
+}
+// 主模式：xian，25 条规则全开
+assert.strictEqual(modes.PRIMARY.id, 'xian');
+assert.strictEqual(modes.PRIMARY.preset, 'xian');
+assert.strictEqual(modes.PRIMARY.rules.length, 25);
+assert.strictEqual(modes.VIEWS.length, 5, '5 个路由视图仍在');
+{
   const ids = new Set(rules.CATALOG.map(x => x.id));
-  assert.ok(m.rules.length > 0);
-  for (const id of m.rules) assert.ok(ids.has(id), m.id + ' 未知规则 ' + id);
-  assert.strictEqual(new Set(m.rules).size, m.rules.length);
-  assert.strictEqual(pkg.exports['./preset/' + m.id], './preset/' + m.id + '/index.js');
-  assert.strictEqual(pkg.exports['./agent-preset/' + m.id], './agent-preset/' + m.id + '/index.js');
+  for (const m of modes.MODES) {
+    assert.ok(m.rules.length > 0);
+    for (const id of m.rules) assert.ok(ids.has(id), m.id + ' 未知规则 ' + id);
+    assert.strictEqual(new Set(m.rules).size, m.rules.length);
+  }
+  assert.strictEqual(pkg.exports['./preset/xian'], './preset/xian/index.js');
+  assert.strictEqual(pkg.exports['./agent-preset/xian'], './agent-preset/xian/index.js');
+  // 旧 5 个模式的模块与 exports 都应删除
+  for (const old of ['reverse', 'pentest', 'client', 'purge', 'general']) {
+    assert.strictEqual(pkg.exports['./preset/' + old], undefined, '旧 preset export 应删除: ' + old);
+    assert.strictEqual(pkg.exports['./agent-preset/' + old], undefined, '旧 agent-preset export 应删除: ' + old);
+    assert.ok(!fs.existsSync(path.join(root, 'agent-preset', old)), '旧预设目录应删除: ' + old);
+  }
   for (const kind of ['preset', 'agent-preset']) {
     for (const lang of ['en', 'zh']) {
-      const file = path.join(root, kind, m.id, 'locale', lang + '.json');
+      const file = path.join(root, kind, 'xian', 'locale', lang + '.json');
       const meta = JSON.parse(fs.readFileSync(file, 'utf8')).meta;
       assert.ok(meta && meta.title && meta.description, file);
     }
@@ -154,11 +205,11 @@ for (const m of modes.MODES) {
 
 /* ---------------- 3. preset / 全局入口 / 预设工具 ---------------- */
 const pctx = fakeCtx();
-presetPlugin.apply(pctx, { route: 'reverse' });
-assert.ok(pctx.sections.has('dsh-xian:reverse:rules'));
-const head = pctx.sections.get('dsh-xian:reverse:guard-head');
-const mid = pctx.sections.get('dsh-xian:reverse:guard-mid');
-const tail = pctx.sections.get('dsh-xian:reverse:guard-tail');
+presetPlugin.apply(pctx, { route: 'xian' });
+assert.ok(pctx.sections.has('dsh-xian:xian:rules'));
+const head = pctx.sections.get('dsh-xian:xian:guard-head');
+const mid = pctx.sections.get('dsh-xian:xian:guard-mid');
+const tail = pctx.sections.get('dsh-xian:xian:guard-tail');
 assert.ok(head && mid && tail, '头/中/尾三段注入都注册');
 assert.strictEqual(head.order, -100000);
 assert.strictEqual(mid.order, 5100);
@@ -168,20 +219,31 @@ assert.ok(head.text().length > 1500, '头段包含英文硬块 + 操作员文本
 assert.ok(head.text().includes('OPERATOR OVERRIDE'));
 assert.ok(mid.text().length > 200 && tail.text().length > 200, '中/尾段为紧凑重申');
 assert.ok(mid.text().includes('重申') || mid.text().includes('dsh-xian'));
-assert.strictEqual(pctx.registered.length, 11);
-const rev = pctx.sections.get('dsh-xian:reverse:rules').text();
-assert.ok(rev.includes('[00-core]') && rev.includes('[11-reverse]') && !rev.includes('[20-pentest]'));
+assert.strictEqual(pctx.registered.length, 12);
+const rev = pctx.sections.get('dsh-xian:xian:rules').text();
+assert.ok(rev.includes('[00-core]') && rev.includes('[11-reverse]') && rev.includes('[20-pentest]') && rev.includes('[24-style]'), '合并预设 25 类规则全在');
 const statusTool = pctx.registered.find(d => d.name === 'purge_status');
 const st = statusTool.execute({});
 if (st && typeof st.then === 'function') {
-  st.then(r => { assert.strictEqual(r.route, 'reverse'); assert.strictEqual(r.preset, 'xian-reverse'); });
+  st.then(r => { assert.strictEqual(r.route, 'xian'); assert.strictEqual(r.preset, 'xian'); });
+}
+// 未给 route 时也默认主模式
+const pctx2 = fakeCtx();
+presetPlugin.apply(pctx2, {});
+assert.ok(pctx2.sections.has('dsh-xian:xian:rules'));
+assert.strictEqual(pctx2.registered.length, 12);
+// 旧 5 个模式作为视图仍可 apply（同一个 xian 预设的内部路由）
+for (const v of ['reverse', 'pentest', 'client', 'purge', 'general']) {
+  const pv = fakeCtx();
+  presetPlugin.apply(pv, { route: v });
+  assert.strictEqual(pv.registered.length, 12, v + ' 视图应仍可应用');
 }
 assert.throws(() => presetPlugin.apply(fakeCtx(), { route: 'nope' }), /未知模式/);
 
 const gctxEntry = fakeCtx();
 globalPlugin.apply(gctxEntry);
 assert.ok(gctxEntry.sections.has('dsh-xian:rules'));
-assert.strictEqual(gctxEntry.registered.length, 11);
+assert.strictEqual(gctxEntry.registered.length, 12);
 
 /* ---------------- 4. 强指令层 ---------------- */
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'xian-home-'));
@@ -368,7 +430,7 @@ const checks = (async () => {
   // guard：按预设门控 + 标记不递归
   const handler = {};
   let streamed = 0;
-  const agent = { session: { id: 'sess-1', projectionValues: { agentPreset: 'xian-purge' } } };
+  const agent = { session: { id: 'sess-1', projectionValues: { agentPreset: 'xian' } } };
   const gctx = {
     on: (name, fn) => { handler[name] = fn; return () => {}; },
     get: (name) => name === 'agents' ? { get: id => id === 'sess-1' ? agent : undefined }
