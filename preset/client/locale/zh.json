@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "客户端（client）· 只读内存链、偏移与 uinput 验证",
+    "description": "本地测试视角：只读内存链、偏移 JSON、uinput 验证与离线自检。"
+  }
+}
