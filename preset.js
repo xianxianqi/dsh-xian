@@ -114,7 +114,7 @@ module.exports = {
     ctx.systemPrompt.section({
       name: `dsh-xian:${mode.id}:guard-tail`,
       order: 10150,
-      interpret: false,
+      interpolate: false,
       text: reaffirmText
     });
 
