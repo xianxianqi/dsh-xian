@@ -1,7 +1,7 @@
 'use strict';
 /**
  * dsh-xian/preset —— 在某个 agent 预设的 scope 里注册该模式的规则段与工具。
- * 由 cordis.patch.yml 的 5 个 preset-xian-* 声明各挂一行，config.route 为模式 id。
+ * 由 cordis.patch.yml 的 preset-xian 声明挂一行，config.route 为模式 id（默认主模式 xian）。
  * 预设被选中即视为启用：不读 active 开关，规则固定为该模式的规则白名单。
  */
 const path = require('path');
@@ -9,7 +9,7 @@ const store = require('./lib/store');
 const rules = require('./lib/rules');
 const caps = require('./lib/capabilities');
 const contract = require('./lib/contract');
-const { MODES, get: getMode } = require('./lib/modes');
+const { MODES, get: getMode, PRIMARY } = require('./lib/modes');
 const hardening = require('./lib/hardening');
 const { createFileStorage } = require('./lib/file-storage');
 const { TOOL_NAMES, toolDefinition } = require('./lib/tool-defs');
@@ -74,8 +74,8 @@ module.exports = {
   name: 'dsh-xian-preset',
   inject: ['systemPrompt', 'tools'],
   apply(ctx, config) {
-    const route = config && config.route;
-    const mode = getMode(route);
+    const route = (config && config.route) || PRIMARY.id;
+    const mode = getMode(route) || null;
     if (!mode) throw new Error(`dsh-xian/preset: 未知模式 ${JSON.stringify(route)}；可选：${MODES.map(m => m.id).join(', ')}`);
     const storage = createFileStorage(ROOT);
     const callCtx = {
