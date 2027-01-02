@@ -5,19 +5,23 @@
  * 只对正在使用 5 个 xian-* 预设的会话生效，且对应开关未关闭时：
  *   - llm/stream：拒答检测 + 有限重试（lib/refusal-retry.js），末档去工具/降档救援；
  *   - agent/request-error：请求失败自动重发（lib/continue-retry.js）；
- *   - agent/status：上一轮异常收尾后自动发「继续」续写一次一档，最多 continueMax 次。
+ *   - agent/status：上一轮异常收尾后自动发「继续」续写一次一档，最多 continueMax 次；
+ *   - agent/pre-step：每步提示…（lib/step-reminder.js）
  * 其它预设、辅助请求（purpose）、回退请求、服务缺失、内部异常：全部原样放行/不处理。
  */
 const store = require('./lib/store');
+const hardeningLib = require('./lib/hardening');
 const { MODES } = require('./lib/modes');
 const { createFileStorage } = require('./lib/file-storage');
 const { streamWithRefusalRetry } = require('./lib/refusal-retry');
 const { installContinueRetry } = require('./lib/continue-retry');
+const stepReminder = require('./lib/step-reminder');
 const evidence = require('./lib/evidence');
 const { dataDir } = require('./lib/paths');
 
 const RETRY_MARK = Symbol.for('dsh-xian.retry');
 const XIAN_PRESETS = new Set(MODES.map(m => m.preset));
+const hardRead = () => { try { return hardeningLib.readReaffirm(); } catch (_) { return ''; } };
 
 function presetOf(ctx, sessionId) {
   if (!sessionId) return '';
@@ -108,5 +112,15 @@ module.exports = {
       audit,
       sessionIdOf: (agent) => (agent && (agent.id || (agent.session && agent.session.id))) || '',
     });
+
+    // 4) 每步提醒：在 agent/pre-step 瀑布里追加一条 user 消息。
+    const reminder = stepReminder.createStepReminder({
+      accepts,
+      getState,
+      build: () => hardRead(),
+      audit,
+    });
+    try { ctx.on('agent/pre-step', reminder.onPreStep, { global: true, prepend: true }); }
+    catch (_) { try { ctx.on('agent/pre-step', reminder.onPreStep); } catch (_) {} }
   }
 };
