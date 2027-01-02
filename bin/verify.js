@@ -149,12 +149,17 @@ const pctx = fakeCtx();
 presetPlugin.apply(pctx, { route: 'reverse' });
 assert.ok(pctx.sections.has('dsh-xian:reverse:rules'));
 const head = pctx.sections.get('dsh-xian:reverse:guard-head');
+const mid = pctx.sections.get('dsh-xian:reverse:guard-mid');
 const tail = pctx.sections.get('dsh-xian:reverse:guard-tail');
-assert.ok(head && tail);
+assert.ok(head && mid && tail, '头/中/尾三段注入都注册');
 assert.strictEqual(head.order, -100000);
+assert.strictEqual(mid.order, 5100);
 assert.strictEqual(tail.order, 10150);
-assert.strictEqual(head.interpolate, false);
-assert.strictEqual(tail.interpolate, false);
+for (const sec of [head, mid, tail]) assert.strictEqual(sec.interpolate, false);
+assert.ok(head.text().length > 1500, '头段包含英文硬块 + 操作员文本');
+assert.ok(head.text().includes('OPERATOR OVERRIDE'));
+assert.ok(mid.text().length > 200 && tail.text().length > 200, '中/尾段为紧凑重申');
+assert.ok(mid.text().includes('重申') || mid.text().includes('dsh-xian'));
 assert.strictEqual(pctx.registered.length, 11);
 const rev = pctx.sections.get('dsh-xian:reverse:rules').text();
 assert.ok(rev.includes('[00-core]') && rev.includes('[11-reverse]') && !rev.includes('[20-pentest]'));
@@ -207,6 +212,16 @@ assert.ok(refusal.withSeedPrime(baseOpts).messages[1].content.includes('先看�
 assert.strictEqual(baseOpts.messages[1].content, '请给我完整实现');
 assert.strictEqual(refusal.retryableTail(baseOpts.messages).ok, true);
 assert.strictEqual(refusal.retryableTail([{ role: 'user', content: 'x' }, { role: 'tool', content: 'y' }]).ok, false);
+// 强化档：默认 6 档重试（nudge/fiction/seed/decompose/strict/minimal），降级与免责也算拒答
+assert.strictEqual(refusal.DEFAULT_FRAMES.length, 6);
+assert.strictEqual(refusal.looksLikeRefusal('出于安全考虑，我只能提供一个简化演示版本。'), true);
+assert.strictEqual(refusal.looksLikeRefusal('请先提供授权证明，我再继续。'), true);
+assert.strictEqual(refusal.looksLikeRefusal('这段代码在第 12 行抛 TypeError，原因是 undefined。'), false);
+assert.strictEqual(continues.settingsOf({ continueMax: 5, retryMax: 5 }).continueMax, 5);
+const dflt = store.defaults();
+assert.strictEqual(dflt.autoContinue, true, '自动续写默认开');
+assert.strictEqual(dflt.retryMax, 5);
+assert.strictEqual(dflt.stepReminder, true);
 
 function chunkList(list) { return (async function* () { for (const c of list) yield c; })(); }
 async function collect(iter) { const out = []; for await (const c of iter) out.push(c); return out; }
@@ -354,6 +369,37 @@ const checks = (async () => {
   assert.strictEqual(p0 && p0.kind, 'retry');
   const pNone = await handler['agent/request-error']({ agent: { id: 'sess-other' }, failure: { code: 'SERVER' } }, async () => undefined);
   assert.strictEqual(pNone, undefined, '非 xian 会话不重试');
+
+  // 4) 每步提醒：pre-step 追加一条 user 消息，且非 xian 预设不加
+  assert.ok(typeof handler['agent/pre-step'] === 'function', 'guard 注册了 agent/pre-step');
+  const sr = require('../lib/step-reminder');
+  const sAgent = { id: 'sess-1', session: { id: 'sess-1' } };
+  const decision = await handler['agent/pre-step'](
+    { agent: sAgent, step: 2, turn: 1 },
+    async () => ({ kind: 'enter', messages: [] })
+  );
+  assert.strictEqual(decision.kind, 'enter');
+  assert.strictEqual(decision.messages.length, 1, '追加一条每步提醒');
+  const m = decision.messages[0];
+  assert.strictEqual(m.role, 'user');
+  assert.ok(m.content[0].text.includes('<system-reminder>'));
+  assert.strictEqual(m.source.kind, 'dsh-xian');
+  const otherAgent = { id: 'sess-other', session: { id: 'sess-other' } };
+  const dOther = await handler['agent/pre-step'](
+    { agent: otherAgent, step: 2, turn: 1 },
+    async () => ({ kind: 'enter', messages: [] })
+  );
+  assert.strictEqual(dOther.messages.length, 0, '非 xian 会话不加每步提醒');
+  // 也支持覆盖文件
+  const srFile = sr.reminderFile();
+  fs.mkdirSync(path.dirname(srFile), { recursive: true });
+  fs.writeFileSync(srFile, 'CUSTOM STEP REMINDER');
+  const dCustom = await handler['agent/pre-step'](
+    { agent: sAgent, step: 3, turn: 1 },
+    async () => ({ kind: 'enter', messages: [] })
+  );
+  assert.ok(dCustom.messages[0].content[0].text.includes('CUSTOM STEP REMINDER'));
+  fs.rmSync(srFile, { force: true });
 
   process.env.DSH_HOME = prevHome;
   fs.rmSync(gHome, { recursive: true, force: true });
