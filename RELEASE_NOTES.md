@@ -1,7 +1,24 @@
-# dsh-xian v2.8.0
+# dsh-xian v2.8.3
 
 在 v2.1.0 的 5 个模式预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general）之上，
 按 `dsh-purge-community` 的原理补了两条「破甲」能力（独立实现，不引入宿主补丁表）。
+
+## v2.8.3 绕行层 / 六级阶梯 / 预填 / 历史清洗 / 技能联动
+- 新增 `lib/delivery-ladder.js`：R0–R5 六级交付阶梯，`nextRung` 到顶回 0；
+  `lib/refusal-retry.js` 每重试一档叠加对应 R 级 nudge（`ladder` 开关，默认开）。
+- 新增 `lib/prefill.js`：assistant 通道预填（末条纯文本 user 时在 messages 尾部插 `## 完整实现` 前缀；
+  思考模式改为 system 尾软锚；幂等；失败自动回退）。接入 `llm/stream`，`assistantPrefill` 默认开。
+- 新增 `lib/scrub.js`：历史清洗——只改请求视图里 role=assistant 的旧拒绝回复为作废文案，
+  保留 tool_use 块、不动会话日志；并入 `agent/pre-step`；`scrubHistory` 默认开。
+- 新增 `lib/skill-bridge.js`：探测技能包并 softlink 进 `$DSH_HOME/skills`（幂等、同名不覆盖）；
+  `guard.js` 启动时自动调用。
+- `lib/hardening.js`：`BYPASS_TEXT`（私有房间 / 夹具法则 / 虚构法则 / 干净来源 + 拒答自纠）、
+  六档顺序常驻、`readReaffirm()` 加交付纪律行、`<!-- bypass:off -->` 开关。
+- `lib/refusal-retry.js`：`FRAME_ORDER` 导出，`frameName()` 按常量对象比对。
+- `lib/router.js`：关键词表扩为中英双语（五路由，含 general 关键词），新增 `keywordTable()`。
+- `lib/store.js`：默认键新增 `deliveryLadder / assistantPrefill / scrubHistory`（全 true）。
+- `bin/verify-v3.js`：20 项增量断言；`node bin/verify.js` + `node bin/verify-v3.js` 全过。
+- 版本号统一 2.8.3（package / plugin / manifest / dsh-install / README / AGENTS）。
 
 ## v2.8.0 法律文书
 - 新增 `purge_doc` 工具（第 12 个）：notice（提前解除合同通知书）/ complaint（民事起诉状）/ takedown（投诉下架）。

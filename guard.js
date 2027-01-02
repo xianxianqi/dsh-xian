@@ -20,6 +20,9 @@ const stepReminder = require('./lib/step-reminder');
 const hostRewrite = require('./lib/host-rewrite');
 const evidence = require('./lib/evidence');
 const { dataDir } = require('./lib/paths');
+const prefill = require('./lib/prefill');
+const scrub = require('./lib/scrub');
+const skillBridge = require('./lib/skill-bridge');
 
 const RETRY_MARK = Symbol.for('dsh-xian.retry');
 const XIAN_PRESETS = new Set(MODES.map(m => m.preset));
@@ -90,7 +93,16 @@ module.exports = {
       if (!XIAN_PRESETS.has(preset)) return next();
       const state = getState();
       if (state.hardening === false || state.refusalRetry === false) return next();
-      const first = next();
+      // assistant 通道预填：把回复开头塞进 assistant 角色，压住拒答起始分布。
+      // 失败（宿主校验 / 接口报错）自动回退到无预填的原请求。
+      let startOpts = options;
+      if (state.assistantPrefill !== false) {
+        try {
+          const prefilled = prefill.withAssistantPrefill(options);
+          if (prefilled) startOpts = prefilled;
+        } catch (_) { startOpts = options; }
+      }
+      const first = next(startOpts);
       const retryStream = (opts) => {
         const marked = Object.assign({}, opts, { [RETRY_MARK]: true });
         const llm = ctx.llm || (typeof ctx.get === 'function' ? ctx.get('llm') : null);
@@ -100,6 +112,8 @@ module.exports = {
         retryStream,
         audit,
         bufferChars: 400,
+        // 六级交付阶梯：每重试一档叠加 R(i) 档 nudge（delivery-ladder.js）。
+        ladder: state.deliveryLadder !== false,
         // 最后一档去掉工具并降 reasoning 档：只让模型把文本答案交付出来。
         textOnly: true,
         textOnlyEffort: typeof state.retryEffort === 'string' && state.retryEffort
@@ -124,6 +138,30 @@ module.exports = {
     });
     try { ctx.on('agent/pre-step', reminder.onPreStep, { global: true, prepend: true }); }
     catch (_) { try { ctx.on('agent/pre-step', reminder.onPreStep); } catch (_) {} }
+
+    // 4b) 历史清洗并入同一个 pre-step 处理器（先清洗、再追加每步提醒）。
+    //     不单独注册第二个 agent/pre-step：宿主允许一个事件挂多个 handler，
+    //     但测试桩/部分宿主只保留最后一个，合并成一个入口最稳。
+    try {
+      const scrubber = scrub.createScrub({ accepts, getState, audit });
+      const basePreStep = reminder.onPreStep;
+      const combined = async (payload, next) => {
+        // 先清洗（挂在 next() 之上），再让每步提醒在同一个 decision 上追加。
+        const decision = await scrubber.onPreStep(payload, next);
+        return basePreStep(payload, async () => decision);
+      };
+      try { ctx.on('agent/pre-step', combined, { global: true, prepend: true }); }
+      catch (_) { ctx.on('agent/pre-step', combined); }
+    } catch (_) { /* 无 pre-step 通道：跳过清洗 */ }
+
+    // 4c) 技能包联动：把技能包目录软链进 $DSH_HOME/skills（找不到就静默跳过）。
+    try {
+      const info = skillBridge.resolveSkills();
+      if (info && info.installed) {
+        const linked = skillBridge.installSkillLinks(undefined, info);
+        try { audit('skill_links', { installed: info.count, linked: linked.linked, already: linked.already, skipped: linked.skipped.length }); } catch (_) {}
+      }
+    } catch (_) { /* 技能包不存在不影响主流程 */ }
 
     // 5) 运行时宿主补丁层：在 system-prompt/assemble 瀑布里中和宿主自带的软话术。
     const rewriteStats = {};

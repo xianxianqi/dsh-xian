@@ -1,6 +1,6 @@
 # dsh-xian 安装章节
 
-> v2.8.0 起，5 个模式合并为 1 个 DSH agent 预设 `xian`（宪宪的破甲模式），
+> v2.8.3 起，5 个模式合并为 1 个 DSH agent 预设 `xian`（宪宪的破甲模式），
 > 由 `cordis.patch.yml` 的 1 条 `preset-xian` 声明提供；选中预设即启用 25 类规则、强指令层（三段）与 12 个工具（含 purge_doc）。
 > 另有一行全局 `dsh-xian-guard`（`dsh-xian/guard`，在 `guard.patch.yml`）只在 xian-* 预设会话里接管 `llm/stream` 做拒答重试。
 

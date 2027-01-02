@@ -1,8 +1,17 @@
-# dsh-xian 2.8.0 校验和
+# dsh-xian 2.8.3 校验和
+
+## v2.8.3 增量
+- 新增 `lib/delivery-ladder.js` / `lib/prefill.js` / `lib/scrub.js` / `lib/skill-bridge.js` / `bin/verify-v3.js`。
+- `guard.js` 接入 prefill、六级阶梯、历史清洗（并入 agent/pre-step）、技能软链。
+- `lib/hardening.js`：BYPASS_TEXT（绕行四层 + 拒答自纠）、六档顺序常驻、readReaffirm 交付纪律行。
+- `lib/refusal-retry.js`：FRAME_ORDER + frameName 常量比对 + ladder 叠加。
+- `lib/router.js`：关键词表中英双语 + keywordTable()。
+- `lib/store.js`：新增默认键 deliveryLadder / assistantPrefill / scrubHistory。
+- bin/verify.js ALL CHECKS PASSED；bin/verify-v3.js 20 checks passed。
 
 ## 构建包
-- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `07eaee38451da8f41e423486e445adfd8c014c73a9ffea39b767f0d0bdd02436`
-- 内含 45 个文件，与本仓库源码逐字节一致，无本机绝对路径。
+- 本机构建：`dsh-xian.dsh-plugin.tgz` SHA-256 `d5dbfc95708c8e644fa5bf5f38d96684aeb319f24f92ec651ebbe23cfcd272a9`
+- 内含 50 个文件（v2.8.3），与本仓库源码逐字节一致，无本机绝对路径。
 - 每条预设声明是独立模块 `dsh-xian/agent-preset/<route>`，各带 `locale/{en,zh}.json` 元信息；
   预设内子插件是 `dsh-xian/preset/<route>`，同样带 locale。
 
