@@ -1,7 +1,7 @@
 {
   "id": "dsh-xian",
   "name": "AI 破甲 · 全栈整合包",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "spec": "cordis-plugin/v1",
   "bundle": {
     "kind": "dsh-plugin",
