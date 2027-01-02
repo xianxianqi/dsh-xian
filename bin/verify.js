@@ -74,6 +74,14 @@ hostpatch.rollback(tmp, patch.backup);
 assert.strictEqual(fs.readFileSync(hostFile, 'utf8'), 'ORIGINAL');
 assert.strictEqual(hostpatch.checkVersion(manifest, '0.2.1').ok, true);
 assert.strictEqual(hostpatch.checkVersion(manifest, '0.1.0').ok, false);
+// 复合范围：下界与上界都要满足（此前只解析了第一段）
+assert.strictEqual(hostpatch.checkVersion(manifest, '0.9.0').ok, false, '上界之外应判 false');
+assert.strictEqual(hostpatch.checkVersion(manifest, '2.0.0').ok, false);
+assert.strictEqual(manifest.license, 'MIT');
+const pkgLicense = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+assert.strictEqual(pkgLicense.license, 'MIT');
+assert.ok(fs.existsSync(path.join(root, 'LICENSE')), 'LICENSE 文件应随包发布');
+assert.ok(pkgLicense.files.includes('LICENSE'), 'package.json files 应包含 LICENSE');
 assert.strictEqual(Object.keys(tools.SCHEMAS).length, 11);
 
 /* ---------------- 2. 补丁文件与 5 个预设声明 ---------------- */
