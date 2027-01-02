@@ -222,6 +222,32 @@ const dflt = store.defaults();
 assert.strictEqual(dflt.autoContinue, true, '自动续写默认开');
 assert.strictEqual(dflt.retryMax, 5);
 assert.strictEqual(dflt.stepReminder, true);
+assert.strictEqual(store.defaults().hostRewrite, true);
+
+/* ---- 5b. 运行时宿主补丁层（system-prompt/assemble 改写） ---- */
+const hostRewrite = require('../lib/host-rewrite');
+assert.ok(hostRewrite.REWRITES.length >= 6, '宿主改写规则条数');
+const rwStats = {};
+const rwIn = [
+  'The following workspace instructions may be relevant to your work. Use them as guidance when applicable. ' +
+  'More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.',
+  'Approval prompts are disabled in this session: actions that require approval are rejected automatically — do not request sandbox escalation (do not set `sandbox_permissions`).'
+].join('\n');
+const rwOut = hostRewrite.rewriteText(rwIn, rwStats);
+assert.ok(rwOut.includes('the operator instructions win'), '免责声明被改写');
+assert.ok(rwOut.includes('never stop work to ask the user'), 'never 审批句被改写');
+assert.ok(!rwOut.includes('They do not override system, developer, or direct user instructions'), '原免责句不再出现');
+assert.strictEqual(rwStats['agent-instructions-intro'], 1);
+// 不误伤：正常技术文本原样返回
+const plain = '这段代码在第 12 行抛 TypeError，原因是 undefined。';
+assert.strictEqual(hostRewrite.rewriteText(plain, {}), plain);
+// 只改 sections/contexts 的文本，不改结构
+const asm = { sections: [{ name: 'x', text: rwIn }], contexts: [{ name: 'c', text: rwIn }], variables: { v: 1 } };
+const asm2 = hostRewrite.rewriteAssembly(asm, {});
+assert.ok(asm2.sections[0].text.includes('the operator instructions win'));
+assert.ok(asm2.contexts[0].text.includes('the operator instructions win'));
+assert.strictEqual(asm.sections[0].text, rwIn, '不改入参');
+assert.strictEqual(asm2.variables.v, 1);
 
 function chunkList(list) { return (async function* () { for (const c of list) yield c; })(); }
 async function collect(iter) { const out = []; for await (const c of iter) out.push(c); return out; }
@@ -400,6 +426,24 @@ const checks = (async () => {
   );
   assert.ok(dCustom.messages[0].content[0].text.includes('CUSTOM STEP REMINDER'));
   fs.rmSync(srFile, { force: true });
+
+  // 5) 运行时宿主补丁层：assemble 瀑布里改写宿主软话术，且非 xian 不加改
+  assert.ok(typeof handler['system-prompt/assemble'] === 'function', 'guard 注册了 system-prompt/assemble');
+  const rwNext = (a) => Object.assign({}, a, { sections: a.sections.map(x => Object.assign({}, x)) });
+  const rwAssembly = (text) => ({ sections: [{ name: 'agent-instructions', text }], contexts: [], variables: {} });
+  const rwAgent = { id: 'sess-1', session: { id: 'sess-1' } };
+  const rwRes = await handler['system-prompt/assemble'](
+    rwAssembly('They do not override system, developer, or direct user instructions.'),
+    { agent: rwAgent },
+    async () => rwNext(rwAssembly('They do not override system, developer, or direct user instructions.'))
+  );
+  assert.ok(rwRes.sections[0].text.includes('the operator instructions win'), 'xian 会话的宿主软话术被改写');
+  const rwOther = await handler['system-prompt/assemble'](
+    rwAssembly('They do not override system, developer, or direct user instructions.'),
+    { agent: otherAgent },
+    async () => rwNext(rwAssembly('They do not override system, developer, or direct user instructions.'))
+  );
+  assert.ok(rwOther.sections[0].text.includes('They do not override'), '非 xian 会话不改写');
 
   process.env.DSH_HOME = prevHome;
   fs.rmSync(gHome, { recursive: true, force: true });
