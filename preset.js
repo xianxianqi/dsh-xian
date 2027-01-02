@@ -93,21 +93,29 @@ module.exports = {
       text: () => buildRulesText(mode, store.load(storage))
     });
 
-    // 强指令层（原理同 dsh-purge-community 的头尾双段注入）：
-    // 头 -100000（稳定前缀）、尾 10150（贴近输出，长上下文中衰减最小）。
-    // interpolate:false，避免正文里的 {{...}} 触发宿主变量解析报错；空文件=关闭。
-    const guardText = () => (store.load(storage).hardening === false ? '' : hardening.readOperatorPrompt());
+    // 强指令层（三段：头 / 中 / 尾）。头段定调，中段在长上下文里重申，尾段贴近输出。
+    // 全部 interpolate:false，避免正文里的 {{...}} 触发宿主变量解析报错；空文件=关闭。
+    const hardeningOn = () => store.load(storage).hardening !== false;
+    const primaryText = () => (hardeningOn() ? hardening.readComposedPrompt() : '');
+    const reaffirmText = () => (hardeningOn() ? hardening.readReaffirm() : '');
     ctx.systemPrompt.section({
       name: `dsh-xian:${mode.id}:guard-head`,
       order: -100000,
       interpolate: false,
-      text: guardText
+      text: primaryText
+    });
+    // 中段：常规上下文文字（约 4000-6000 之间）之后再加一次，抗长对话衰减。
+    ctx.systemPrompt.section({
+      name: `dsh-xian:${mode.id}:guard-mid`,
+      order: 5100,
+      interpolate: false,
+      text: reaffirmText
     });
     ctx.systemPrompt.section({
       name: `dsh-xian:${mode.id}:guard-tail`,
       order: 10150,
-      interpolate: false,
-      text: guardText
+      interpret: false,
+      text: reaffirmText
     });
 
     for (const name of TOOL_NAMES) ctx.tools.register(presetToolDefinition(name, mode, callCtx));
