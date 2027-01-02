@@ -81,12 +81,17 @@ for (const m of modes.MODES) {
   assert.ok(m.rules.length > 0, 'rules for ' + m.id);
   for (const r of m.rules) assert.ok(catalogIds.has(r), `mode ${m.id} rule ${r} not in catalog`);
   assert.strictEqual(new Set(m.rules).size, m.rules.length, 'dup rule in ' + m.id);
-  assert.strictEqual(require('../package.json').exports[`./preset/${m.id}`], `./preset/${m.id}/index.js`);
-  assert.strictEqual(require('../package.json').exports[`./agent-preset/${m.id}`], `./agent-preset/${m.id}/index.js`);
-  assert.ok(fs.existsSync(path.join(root, 'preset', m.id, 'zh.json')));
-  assert.ok(fs.existsSync(path.join(root, 'preset', m.id, 'en.json')));
-  assert.ok(fs.existsSync(path.join(root, 'agent-preset', m.id, 'zh.json')));
-  assert.ok(fs.existsSync(path.join(root, 'agent-preset', m.id, 'en.json')));
+  const pkg = require('../package.json');
+  assert.strictEqual(pkg.exports['./preset/' + m.id], './preset/' + m.id + '/index.js');
+  assert.strictEqual(pkg.exports['./agent-preset/' + m.id], './agent-preset/' + m.id + '/index.js');
+  for (const kind of ['preset', 'agent-preset']) {
+    for (const lang of ['en', 'zh']) {
+      const loc = path.join(root, kind, m.id, 'locale', lang + '.json');
+      assert.ok(fs.existsSync(loc), loc + ' missing');
+      const meta = JSON.parse(fs.readFileSync(loc, 'utf8')).meta;
+      assert.ok(meta && meta.title && meta.description, loc + ' needs meta.title/description');
+    }
+  }
 }
 
 // cordis.patch.yml：5 条 preset-xian-* 声明，各含 dsh-xian/preset 与对应 route；不再有全局 dsh-xian 行
@@ -150,6 +155,7 @@ const stResult = st.execute({});
 if (stResult && typeof stResult.then === 'function') {
   stResult.then(r => { assert.strictEqual(r.route, 'reverse'); assert.strictEqual(r.preset, 'xian-reverse'); });
 }
+// 未知 route 必须抛错
 assert.throws(() => presetPlugin.apply(fakeCtx(), { route: 'nope' }), /未知模式/);
 
 console.log(`dsh-xian v${manifest.version}: ALL CHECKS PASSED`);
