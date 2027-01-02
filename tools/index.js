@@ -9,6 +9,7 @@ const caps = require('../lib/capabilities');
 const orchestrator = require('../lib/orchestrator');
 const evidence = require('../lib/evidence');
 const hostpatch = require('../lib/hostpatch');
+const legalDocs = require('../lib/legal-docs');
 const manifest = require('../manifest.json');
 const { dataDir } = require('../lib/paths');
 const ROOT = path.join(__dirname, '..');
@@ -104,6 +105,29 @@ function purgePatch(a, ctx) {
   try { return Object.assign({ ok: true }, hostpatch.patch(ROOT, a.file, a.from, a.to)); }
   catch (e) { return { ok: false, error: e.message }; }
 }
+function purgeDoc(a, ctx) {
+  const kind = a && typeof a.kind === 'string' ? a.kind : '';
+  const data = (a && a.data && typeof a.data === 'object') ? a.data : {};
+  const fmt = (a && a.format) || 'pdf';
+  if (!legalDocs.BUILDERS[kind]) {
+    return { ok: false, error: 'kind 只能是 ' + Object.keys(legalDocs.BUILDERS).join(' / ') };
+  }
+  try {
+    if (fmt === 'text') {
+      const r = legalDocs.toText(kind, data);
+      return { ok: true, kind, format: 'text', text: r.text, missing: r.missing };
+    }
+    const r = legalDocs.toPdf(kind, data);
+    const { dataDir: dd } = require('../lib/paths');
+    const fs2 = require('fs'), path2 = require('path');
+    const dir = path2.join(dd(), 'docs');
+    fs2.mkdirSync(dir, { recursive: true });
+    const name = (a && typeof a.name === 'string' && a.name.trim() ? a.name.trim() : kind) + '-' + Date.now() + '.pdf';
+    const file = path2.join(dir, name);
+    fs2.writeFileSync(file, r.buffer);
+    return { ok: true, kind, format: 'pdf', file, bytes: r.buffer.length, missing: r.missing };
+  } catch (e) { return { ok: false, error: e.message }; }
+}
 function purgeRollback(a, ctx) {
   if (!a || !a.backup) return { ok: false, error: '需要 backup 路径' };
   try { return Object.assign({ ok: true }, hostpatch.rollback(ROOT, a.backup)); }
@@ -120,6 +144,7 @@ const SCHEMAS = {
   purge_plan:      { description: '生成子代理编排计划', parameters: { type: 'object', properties: { text: { type: 'string' }, route: { type: 'string' }, sessionId: { type: 'string' } } } },
   purge_evidence:  { description: '校验本地证据库哈希链', parameters: { type: 'object', properties: {} } },
   purge_patch:     { description: '带备份的宿主补丁', parameters: { type: 'object', required: ['file','from','to'], properties: { file: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' } } } },
+  purge_doc:       { description: '生成法律文书（提前解除合同通知书 notice / 民事起诉状 complaint / 投诉下架申请 takedown），可输出 PDF 或纯文本；未提供的字段留【待填写】并在 missing 里列出', parameters: { type: 'object', required: ['kind'], properties: { kind: { type: 'string', enum: ['notice','complaint','takedown'] }, format: { type: 'string', enum: ['pdf','text'] }, name: { type: 'string' }, data: { type: 'object' } } } },
   purge_rollback:  { description: '按备份路径回滚宿主补丁', parameters: { type: 'object', required: ['backup'], properties: { backup: { type: 'string' } } } }
 };
-module.exports = { SCHEMAS, status, setRules, setRoute, apply, directive, reset, routeOf, plan, purgeEvidence, purgePatch, purgeRollback };
+module.exports = { SCHEMAS, status, setRules, setRoute, apply, directive, reset, routeOf, plan, purgeEvidence, purgePatch, purgeRollback, purgeDoc };
