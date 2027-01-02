@@ -1,4 +1,4 @@
-# dsh-xian v2.3.0
+# dsh-xian v2.4.0
 
 5 个模式（逆向 / 渗透 / 客户端 / 破甲 / 通用）注册为 DSH 原生 **agent 预设**：
 在 DSH 的模式下拉里各选一项即可，选中即启用对应模式的规则段、强指令层与 11 个 `purge_*` 工具。
@@ -14,6 +14,11 @@
 >    最后一档会去掉工具并把 reasoning 降到 low（只让模型把文本答案交出来）；
 >    再加两条：请求失败自动重发（`autoRetry`，默认开）、异常收尾后自动发「继续」续写（`autoContinue`，默认关）。
 >    开关都在状态里：`purge_apply { hardening, refusalRetry, autoRetry, autoContinue, retryMax, continueMax, retryEffort }`。
+> 3. **强度层（v2.4.0）**：头/中/尾三段注入（-100000 / 5100 / 10150），头段=英文硬块+中文操作员文本（约 2.3KB），
+>    中/尾段=紧凑重申（约 470B）；每步（step）开始前再往消息流尾部追加一条 <system-reminder> 提醒
+>    （`stepReminder`，默认开，可用 `$DSH_HOME/dsh-xian/step-reminder.md` 覆盖）；
+>    拒答/降级/免责/索要授权句式都算拒答；重试默认 6 档（nudge→虚构→续写骨架→最小组件→strict→minimal）；
+>    `autoContinue` 默认开（异常收尾自动「继续」），`retryMax`/`continueMax` 默认 5。
 
 | 预设 id | 名称 | order | 规则 |
 |---|---|---|---|

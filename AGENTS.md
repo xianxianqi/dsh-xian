@@ -1,6 +1,6 @@
 # dsh-xian 安装章节
 
-> v2.3.0 起，5 个模式注册为 DSH agent 预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general），
+> v2.4.0 起，5 个模式注册为 DSH agent 预设（xian-reverse / xian-pentest / xian-client / xian-purge / xian-general），
 > 由 `cordis.patch.yml` 的 5 条 `preset-xian-*` 声明提供；选中预设即启用该模式的规则段、强指令层（头尾两段）与 11 个工具。
 > 另有一行全局 `dsh-xian-guard`（`dsh-xian/guard`，在 `guard.patch.yml`）只在 xian-* 预设会话里接管 `llm/stream` 做拒答重试。
 
@@ -24,11 +24,13 @@
 7. 面板没显示「已加载」时，先查 `dsh.bundle.patch` 与 profile 是否选对
    （网页版与桌面版是两套 profile，插件不共享），再考虑重启；重启由用户自己操作。
 
-## 强指令文本
+## 强指令文本 / 强度层
 - 每个 xian 预设把 `$DSH_HOME/dsh-xian/prompt-inject.md` 同时注入系统提示词头部（order `-100000`）
   与尾部（order `10150`），`interpolate:false`。
 - 文件不存在时会写入内置默认文本并保留给你手改；文件留空 = 关闭强指令层。
 - 不读 `$DSH_HOME/prompt-inject.md`（那是 `dsh-purge-community` 的文本，借用会在头尾各注入一遍）。
+- v2.4.0 起是三段注入：头（-100000，英文硬块+操作员文本）、中（5100）、尾（10150，紧凑重申）；
+  另有每步提醒（agent/pre-step 追加 <system-reminder>，`stepReminder` 默认开，`$DSH_HOME/dsh-xian/step-reminder.md` 可覆盖）。
 
 ## 回报
 实际 DSH 版本、profile 路径、加载状态、回滚路径。
